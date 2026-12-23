@@ -1,0 +1,1932 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zine Studio — 8-Page Booklet Designer</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              studio: {
+                bg: '#09090b',
+                panel: '#121216',
+                surface: '#1a1a20',
+                border: '#272730',
+              }
+            },
+            fontFamily: {
+              sans: ['Inter', 'system-ui', 'sans-serif'],
+              serif: ['"Playfair Display"', 'Georgia', 'serif'],
+              mono: ['"Space Mono"', 'monospace'],
+              display: ['"Bebas Neue"', 'sans-serif'],
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+
+  <!-- Optional CDN Libraries: jsPDF & exifr (guarded defensively in JS) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js" defer></script>
+
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .zine-page-shadow {
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+    .thirds-grid {
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.45) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.45) 1px, transparent 1px);
+      background-size: 33.333% 33.333%;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: #272730; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3f3f46; }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden bg-studio-bg text-zinc-100 select-none">
+
+  <!-- TOP TOOLBAR -->
+  <header class="h-14 shrink-0 bg-studio-panel border-b border-studio-border px-3 sm:px-4 flex items-center justify-between gap-2 z-30">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-7 h-7 rounded-md bg-gradient-to-br from-fuchsia-500 via-orange-400 to-amber-300 flex items-center justify-center shrink-0">
+        <span class="text-[11px] font-bold text-black font-mono">ZS</span>
+      </div>
+      <div class="leading-tight truncate">
+        <h1 class="text-sm font-semibold tracking-tight text-white truncate">Zine Studio</h1>
+        <p class="text-[10px] text-zinc-400 font-mono hidden sm:block">8-Page Half-Letter Booklet · 300 DPI</p>
+      </div>
+    </div>
+
+    <!-- View Mode Switcher -->
+    <div class="flex items-center bg-studio-bg border border-studio-border rounded-lg p-0.5 shrink-0">
+      <button data-view="single" class="view-tab px-2.5 py-1 rounded-md text-xs font-medium transition bg-white text-black">Single</button>
+      <button data-view="spread" class="view-tab px-2.5 py-1 rounded-md text-xs font-medium transition text-zinc-400 hover:text-white">Spread</button>
+      <button data-view="imposition" class="view-tab px-2.5 py-1 rounded-md text-xs font-medium transition text-zinc-400 hover:text-white">Imposition</button>
+    </div>
+
+    <!-- Actions -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="btn-new" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-studio-surface border border-studio-border text-zinc-200 hover:bg-zinc-700 transition" title="Reset everything to default">New</button>
+      <button id="btn-clear-photos" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-studio-surface border border-studio-border text-zinc-200 hover:bg-zinc-700 transition hidden sm:inline-flex" title="Clear photo tray & page images">Clear Photos</button>
+      <button id="btn-import-json" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-studio-surface border border-studio-border text-zinc-200 hover:bg-zinc-700 transition hidden md:inline-flex">Import</button>
+      <button id="btn-save-json" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-studio-surface border border-studio-border text-zinc-200 hover:bg-zinc-700 transition hidden md:inline-flex">Save</button>
+      <button id="btn-export-pdf" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-black hover:bg-zinc-200 transition flex items-center gap-1.5">
+        <span>Export PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hidden file inputs -->
+  <input id="input-photo-upload" type="file" accept="image/*" multiple class="hidden" />
+  <input id="input-json-import" type="file" accept=".json,application/json" class="hidden" />
+
+  <!-- MAIN WORKSPACE -->
+  <div class="flex-1 flex min-h-0 overflow-hidden">
+
+    <!-- LEFT SIDEBAR -->
+    <aside class="w-72 sm:w-80 shrink-0 bg-studio-panel border-r border-studio-border flex flex-col min-h-0">
+      <!-- Sidebar Tabs -->
+      <div class="grid grid-cols-2 border-b border-studio-border shrink-0">
+        <button id="tab-page" class="py-2.5 text-xs font-medium border-b-2 border-white text-white transition">Page Controls</button>
+        <button id="tab-global" class="py-2.5 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition">Booklet Settings</button>
+      </div>
+
+      <!-- Scrollable Controls Body -->
+      <div class="flex-1 overflow-y-auto p-4 space-y-6 select-text">
+        <div id="controls-panel"></div>
+
+        <!-- PHOTO TRAY -->
+        <div class="pt-4 border-t border-studio-border space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-zinc-200">Photo Tray <span id="tray-count" class="text-zinc-400 font-mono font-normal">(0/10)</span></span>
+            <button id="btn-load-demo" class="text-[11px] text-amber-300 hover:text-amber-200 font-medium transition">Load Demo Frames</button>
+          </div>
+          <button id="btn-upload-photos" class="w-full py-2 rounded-lg border border-dashed border-zinc-600 hover:border-zinc-400 text-xs text-zinc-300 hover:text-white transition bg-studio-bg/50">
+            + Upload Photos (up to 10)
+          </button>
+          <div id="photo-tray-grid" class="grid grid-cols-5 gap-1.5"></div>
+          <p class="text-[10px] text-zinc-500">Click any tray photo to assign it to the selected page or merged spread.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER CANVAS STAGE -->
+    <main class="flex-1 flex flex-col min-w-0 min-h-0 bg-studio-bg relative">
+      <!-- Stage Status Bar -->
+      <div class="h-9 shrink-0 px-4 border-b border-studio-border/60 flex items-center justify-between text-[11px] font-mono text-zinc-400 bg-studio-bg/90">
+        <span id="workspace-page-badge">PAGE 1 · FRONT COVER</span>
+        <span id="workspace-hint" class="hidden sm:inline truncate ml-4">Live procedural grain preview</span>
+      </div>
+
+      <!-- Scrollable Stage: ALWAYS justify-start so tall content scrolls cleanly to the very top -->
+      <div id="canvas-stage" class="flex-1 overflow-auto p-6 sm:p-8 flex flex-col justify-start items-center min-h-0"></div>
+    </main>
+  </div>
+
+  <!-- BOTTOM 8-PAGE THUMBNAIL STRIP -->
+  <footer class="h-24 shrink-0 bg-studio-panel border-t border-studio-border px-4 flex items-center justify-center gap-3 overflow-x-auto z-20">
+    <div id="thumbnail-strip" class="flex items-center gap-3"></div>
+  </footer>
+
+  <!-- IN-APP CONFIRMATION MODAL -->
+  <div id="modal-confirm" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <h3 id="confirm-title" class="text-sm font-semibold text-white">Confirm Action</h3>
+      <p id="confirm-message" class="text-xs text-zinc-300 leading-relaxed"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="confirm-cancel" class="px-3 py-1.5 rounded-lg text-xs bg-studio-surface border border-studio-border text-zinc-200 hover:bg-zinc-700 transition">Cancel</button>
+        <button id="confirm-ok" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white text-black hover:bg-zinc-200 transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- EXPORT PDF MODAL -->
+  <div id="modal-export" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-studio-panel border border-studio-border rounded-xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-semibold text-white">Export 300 DPI PDF</h3>
+        <button id="export-close" class="w-7 h-7 rounded-full hover:bg-studio-surface text-zinc-400 hover:text-white flex items-center justify-center transition">×</button>
+      </div>
+
+      <div class="space-y-2.5">
+        <label class="flex items-start gap-3 p-3 rounded-lg border border-studio-border bg-studio-bg cursor-pointer hover:border-zinc-500 transition">
+          <input type="radio" name="export-format" value="pages" checked class="mt-0.5 accent-white" />
+          <div>
+            <div class="text-xs font-semibold text-white">Page by Page (8 Pages)</div>
+            <div class="text-[11px] text-zinc-400">5.5" × 8.5" portrait · 1650 × 2550 px each.</div>
+          </div>
+        </label>
+
+        <label class="flex items-start gap-3 p-3 rounded-lg border border-studio-border bg-studio-bg cursor-pointer hover:border-zinc-500 transition">
+          <input type="radio" name="export-format" value="spreads" class="mt-0.5 accent-white" />
+          <div>
+            <div class="text-xs font-semibold text-white">Imposed Booklet Spreads (4 Sides)</div>
+            <div class="text-[11px] text-zinc-400">11" × 8.5" landscape · 3300 × 2550 px. Ready for double-sided Letter (flip short edge): [8|1], [2|7], [6|3], [4|5].</div>
+          </div>
+        </label>
+      </div>
+
+      <label id="wrap-fold-line" class="hidden items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+        <input id="export-fold-line" type="checkbox" checked class="accent-white rounded" />
+        <span>Include subtle dashed center fold guide</span>
+      </label>
+
+      <!-- Progress bar -->
+      <div id="export-progress-wrap" class="hidden space-y-1.5 pt-1">
+        <div class="flex justify-between text-[11px] font-mono text-zinc-400">
+          <span id="export-progress-label">Rendering...</span>
+          <span id="export-progress-pct">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-studio-bg overflow-hidden border border-studio-border">
+          <div id="export-progress-bar" class="h-full bg-white transition-all duration-150" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="export-cancel" class="px-3 py-1.5 rounded-lg text-xs bg-studio-surface border border-studio-border text-zinc-200 hover:bg-zinc-700 transition">Cancel</button>
+        <button id="export-start" class="px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-black hover:bg-zinc-200 transition">Generate PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-28 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & PRESETS
+    // =========================================================================
+    const MAX_PHOTOS = 10;
+    const DPI_WIDTH = 1650;  // 5.5" * 300 DPI
+    const DPI_HEIGHT = 2550; // 8.5" * 300 DPI
+
+    const GRADIENT_PRESETS = [
+      { id: 'sunset', name: 'SoHo Sunset', c1: '#f97316', c2: '#ec4899', c3: '#312e81', angle: 145 },
+      { id: 'midnight', name: 'Subway Night', c1: '#0f172a', c2: '#1e3a8a', c3: '#06b6d4', angle: 135 },
+      { id: 'matcha', name: 'Matcha Film', c1: '#14532d', c2: '#65a30d', c3: '#fef08a', angle: 160 },
+      { id: 'rose', name: 'Warm Rose', c1: '#4c0519', c2: '#be123c', c3: '#fda4af', angle: 130 },
+      { id: 'concrete', name: 'Concrete', c1: '#18181b', c2: '#52525b', c3: '#d4d4d8', angle: 150 },
+      { id: 'amber', name: 'Golden Hour', c1: '#451a03', c2: '#d97706', c3: '#fef3c7', angle: 120 },
+    ];
+
+    const FONTS = [
+      { id: 'sans', name: 'Inter', css: "'Inter', sans-serif" },
+      { id: 'serif', name: 'Playfair Display', css: "'Playfair Display', serif" },
+      { id: 'mono', name: 'Space Mono', css: "'Space Mono', monospace" },
+      { id: 'display', name: 'Bebas Neue', css: "'Bebas Neue', sans-serif" },
+    ];
+
+    const FILTERS = [
+      { id: 'none', name: 'None', css: 'none', canvasFilter: 'none' },
+      { id: 'bw', name: 'B&W', css: 'grayscale(100%) contrast(1.08)', canvasFilter: 'grayscale(100%) contrast(1.08)' },
+      { id: 'warm', name: 'Warm', css: 'sepia(22%) saturate(1.15) brightness(1.02)', canvasFilter: 'sepia(22%) saturate(1.15) brightness(1.02)' },
+      { id: 'cool', name: 'Cool', css: 'saturate(0.9) hue-rotate(8deg) contrast(1.05)', canvasFilter: 'saturate(0.9) hue-rotate(8deg) contrast(1.05)' },
+      { id: 'vintage', name: 'Vintage', css: 'sepia(38%) contrast(0.92) brightness(1.04)', canvasFilter: 'sepia(38%) contrast(0.92) brightness(1.04)' },
+    ];
+
+    const PAPER_STOCKS = [
+      { id: 'white', name: 'Bright White', hex: '#ffffff', text: '#18181b', muted: '#71717a' },
+      { id: 'cream', name: 'Warm Cream', hex: '#f5f0e6', text: '#27241d', muted: '#78716c' },
+      { id: 'black', name: 'Matte Black', hex: '#121214', text: '#f4f4f5', muted: '#a1a1aa' },
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    function createEmptyPhotoPage() {
+      return {
+        imageId: null,
+        orientation: 'portrait',
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        caption: '',
+        filter: 'none',
+      };
+    }
+
+    function createEmptySpread() {
+      return {
+        imageId: null,
+        zoom: 1,
+        panX: 0,
+        panY: 0,
+        caption: '',
+        captionSide: 'right',
+        filter: 'none',
+        photoFit: 'inset',
+      };
+    }
+
+    function createDefaultState() {
+      return {
+        viewMode: 'single',
+        controlsTab: 'page',
+        selectedPage: 1,
+        tray: [],
+        mergedSpreads: { '2-3': false, '4-5': false, '6-7': false },
+        spreads: {
+          '2-3': createEmptySpread(),
+          '4-5': createEmptySpread(),
+          '6-7': createEmptySpread(),
+        },
+        cover: {
+          title: 'NYC',
+          subtitle: '',
+          date: '12/12/2026',
+          social: '@onurkucuktunc',
+          font: 'sans',
+          layout: 'center',
+          c1: '#f97316',
+          c2: '#ec4899',
+          c3: '#312e81',
+          angle: 145,
+          grain: 28,
+          imageId: null,
+          photoFit: 'fullbleed',
+          overlayDim: 28,
+          zoom: 1,
+          panX: 0,
+          panY: 0,
+          filter: 'none',
+        },
+        back: {
+          colophon: '',
+          edition: '',
+          showMeta: false,
+          imageId: null,
+          photoFit: 'inset',
+          overlayDim: 20,
+          zoom: 1,
+          panX: 0,
+          panY: 0,
+          filter: 'none',
+        },
+        pages: {
+          2: createEmptyPhotoPage(),
+          3: createEmptyPhotoPage(),
+          4: createEmptyPhotoPage(),
+          5: createEmptyPhotoPage(),
+          6: createEmptyPhotoPage(),
+          7: createEmptyPhotoPage(),
+        },
+        global: {
+          marginPct: 9,
+          paperStock: 'white',
+          frameStyle: 'hairline',
+          pageNumbers: 'corner',
+          includeTrimMarks: false,
+          autoExifCaption: false,
+        },
+      };
+    }
+
+    let state = createDefaultState();
+    const geocodeCache = new Map();
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+    const getPaper = () => PAPER_STOCKS.find(p => p.id === state.global.paperStock) || PAPER_STOCKS[0];
+    const getFilter = (id) => FILTERS.find(f => f.id === id) || FILTERS[0];
+    const getFont = (id) => FONTS.find(f => f.id === id) || FONTS[0];
+    const getImageById = (id) => state.tray.find(img => img.id === id) || null;
+
+    function getSpreadKeyForPage(pageNum) {
+      if (pageNum === 2 || pageNum === 3) return '2-3';
+      if (pageNum === 4 || pageNum === 5) return '4-5';
+      if (pageNum === 6 || pageNum === 7) return '6-7';
+      return null;
+    }
+
+    function isSpreadMerged(pageNum) {
+      const key = getSpreadKeyForPage(pageNum);
+      return Boolean(key && state.mergedSpreads && state.mergedSpreads[key]);
+    }
+
+    function getTargetSlotForPage(pageNum) {
+      if (pageNum === 1) return state.cover;
+      if (pageNum === 8) return state.back;
+      if (isSpreadMerged(pageNum)) return state.spreads[getSpreadKeyForPage(pageNum)];
+      return state.pages[pageNum];
+    }
+
+    // Strict normalized cover-fit math (panX, panY in [-1, 1]).
+    // Guarantees the image ALWAYS covers all 4 edges of (vpW, vpH) with zero white gaps.
+    function getCoverRect(imgW, imgH, vpW, vpH, zoom, panX = 0, panY = 0) {
+      const z = Math.max(1, Number(zoom) || 1);
+      if (!imgW || !imgH || !vpW || !vpH) {
+        return { drawW: vpW || 1, drawH: vpH || 1, left: 0, top: 0, maxPanX: 0, maxPanY: 0, panX: 0, panY: 0 };
+      }
+      const coverScale = Math.max(vpW / imgW, vpH / imgH);
+      const drawW = imgW * coverScale * z;
+      const drawH = imgH * coverScale * z;
+      const maxPanX = Math.max(0, (drawW - vpW) / 2);
+      const maxPanY = Math.max(0, (drawH - vpH) / 2);
+      const clampedPanX = maxPanX > 0 ? clamp(Number(panX) || 0, -1, 1) : 0;
+      const clampedPanY = maxPanY > 0 ? clamp(Number(panY) || 0, -1, 1) : 0;
+      const left = (vpW - drawW) / 2 + clampedPanX * maxPanX;
+      const top = (vpH - drawH) / 2 + clampedPanY * maxPanY;
+      return { drawW, drawH, left, top, maxPanX, maxPanY, panX: clampedPanX, panY: clampedPanY };
+    }
+
+    function applyCoverImageLayout(containerEl, imgEl, slotObj, imgObj) {
+      const rect = containerEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const layout = getCoverRect(imgObj.width, imgObj.height, rect.width, rect.height, slotObj.zoom, slotObj.panX, slotObj.panY);
+      slotObj.panX = layout.panX;
+      slotObj.panY = layout.panY;
+      imgEl.style.position = 'absolute';
+      imgEl.style.maxWidth = 'none';
+      imgEl.style.maxHeight = 'none';
+      imgEl.style.width = `${layout.drawW}px`;
+      imgEl.style.height = `${layout.drawH}px`;
+      imgEl.style.left = `${layout.left}px`;
+      imgEl.style.top = `${layout.top}px`;
+      imgEl.style.transform = 'none';
+    }
+
+    function showToast(msg) {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      el.className = 'px-3 py-2 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-100 text-xs shadow-xl transition-opacity duration-300';
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 2400);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      const modal = document.getElementById('modal-confirm');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const okBtn = document.getElementById('confirm-ok');
+      const cancelBtn = document.getElementById('confirm-cancel');
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        okBtn.onclick = null;
+        cancelBtn.onclick = null;
+      };
+      okBtn.onclick = () => { close(); onConfirm(); };
+      cancelBtn.onclick = close;
+    }
+
+    let cachedGrainUrl = null;
+    function getGrainPatternDataUrl() {
+      if (cachedGrainUrl) return cachedGrainUrl;
+      const c = document.createElement('canvas');
+      c.width = 160;
+      c.height = 160;
+      const ctx = c.getContext('2d');
+      const imgData = ctx.createImageData(c.width, c.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const v = Math.floor(Math.random() * 255);
+        d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+      cachedGrainUrl = c.toDataURL('image/png');
+      return cachedGrainUrl;
+    }
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    // =========================================================================
+    // EXIF & GPS REVERSE GEOCODING
+    // =========================================================================
+    function formatShutter(exp) {
+      if (!exp || exp <= 0) return '';
+      if (exp >= 1) return `${exp.toFixed(1).replace(/\.0$/, '')}s`;
+      return `1/${Math.round(1 / exp)}s`;
+    }
+
+    function formatCameraName(make, model) {
+      const cleanStr = (s) => String(s || '')
+        .replace(/\b(CAMERA AG|CORPORATION|CORP\.?|INC\.?|CO\.?,?\s*LTD\.?|LTD\.?)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const mk = cleanStr(make);
+      const m = cleanStr(model);
+      if (!m) return mk;
+      if (!mk) return m;
+      const mUpper = m.toUpperCase();
+      const mkUpper = mk.toUpperCase();
+      if (mUpper.includes(mkUpper)) return m;
+      const mkFirst = mkUpper.split(/\s+/)[0];
+      if (mkFirst && mUpper.startsWith(mkFirst)) return m;
+      return `${mk} ${m}`;
+    }
+
+    async function extractExifData(file) {
+      const result = { summary: '', lat: null, lon: null, locationStatus: 'none', locationLabel: '' };
+      if (!window.exifr || typeof window.exifr.parse !== 'function') return result;
+      try {
+        const data = await window.exifr.parse(file, {
+          pick: ['Make', 'Model', 'FocalLength', 'FNumber', 'ExposureTime', 'latitude', 'longitude']
+        });
+        if (!data) return result;
+        const parts = [];
+        const cam = formatCameraName(data.Make, data.Model);
+        if (cam) parts.push(cam);
+        if (data.FocalLength) parts.push(`${Math.round(data.FocalLength)}mm`);
+        if (data.FNumber) parts.push(`f/${Number(data.FNumber).toFixed(1).replace(/\.0$/, '')}`);
+        if (data.ExposureTime) parts.push(formatShutter(data.ExposureTime));
+        result.summary = parts.filter(Boolean).join(' · ');
+        if (typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+          result.lat = data.latitude;
+          result.lon = data.longitude;
+          result.locationStatus = 'loading';
+        }
+      } catch (err) {
+        // Ignore EXIF parsing errors gracefully
+      }
+      return result;
+    }
+
+    async function reverseGeocode(imgObj) {
+      if (!imgObj || !imgObj.exif || imgObj.exif.lat === null || imgObj.exif.lon === null) return;
+      const cacheKey = `${imgObj.exif.lat.toFixed(3)},${imgObj.exif.lon.toFixed(3)}`;
+      if (geocodeCache.has(cacheKey)) {
+        const label = geocodeCache.get(cacheKey);
+        imgObj.exif.locationLabel = label;
+        imgObj.exif.locationStatus = label ? 'found' : 'unavailable';
+        renderControls();
+        return;
+      }
+      try {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${encodeURIComponent(imgObj.exif.lat)}&lon=${encodeURIComponent(imgObj.exif.lon)}&zoom=14`;
+        const res = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const json = await res.json();
+        const addr = json.address || {};
+        const hood = addr.neighbourhood || addr.suburb || addr.quarter || addr.borough || '';
+        const city = addr.city || addr.town || addr.village || addr.county || '';
+        const label = [hood, city].filter(Boolean).join(', ');
+        geocodeCache.set(cacheKey, label);
+        imgObj.exif.locationLabel = label;
+        imgObj.exif.locationStatus = label ? 'found' : 'unavailable';
+      } catch (err) {
+        imgObj.exif.locationStatus = 'unavailable';
+      }
+      renderControls();
+    }
+
+    // =========================================================================
+    // PHOTO UPLOAD & DEMO GENERATOR
+    // =========================================================================
+    async function handleFilesUpload(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      let added = 0;
+      for (const file of files) {
+        if (state.tray.length >= MAX_PHOTOS) {
+          showToast(`Photo tray limit reached (${MAX_PHOTOS})`);
+          break;
+        }
+        try {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          const img = await loadImage(dataUrl);
+          const exif = await extractExifData(file);
+          const item = {
+            id: 'img_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            name: file.name,
+            dataUrl,
+            width: img.naturalWidth || img.width || 1200,
+            height: img.naturalHeight || img.height || 1600,
+            exif,
+          };
+          state.tray.push(item);
+          added++;
+          if (exif.locationStatus === 'loading') reverseGeocode(item);
+        } catch (err) {
+          showToast(`Could not load ${file.name}`);
+        }
+      }
+      if (added > 0) {
+        renderAll();
+        showToast(`Added ${added} photo${added > 1 ? 's' : ''} to tray`);
+      }
+    }
+
+    function loadDemoFrames() {
+      const demos = [
+        { name: 'soho_light.png', c1: '#1e1b4b', c2: '#be185d', c3: '#f59e0b', w: 1200, h: 1600, title: 'SOHO', sub: '35mm · f/2.8 · 1/250s' },
+        { name: 'bridge_dusk.png', c1: '#0f172a', c2: '#0284c7', c3: '#38bdf8', w: 1600, h: 1067, title: 'BRIDGE', sub: '50mm · f/4 · 1/500s' },
+        { name: 'subway_motion.png', c1: '#18181b', c2: '#52525b', c3: '#eab308', w: 1200, h: 1500, title: 'SUBWAY', sub: '28mm · f/2 · 1/60s' },
+        { name: 'park_morning.png', c1: '#052e16', c2: '#15803d', c3: '#fde047', w: 1600, h: 1100, title: 'PARK', sub: '85mm · f/1.8 · 1/1000s' },
+      ];
+      let added = 0;
+      demos.forEach(d => {
+        if (state.tray.length >= MAX_PHOTOS) return;
+        const c = document.createElement('canvas');
+        c.width = d.w; c.height = d.h;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, d.w, d.h);
+        g.addColorStop(0, d.c1); g.addColorStop(0.5, d.c2); g.addColorStop(1, d.c3);
+        ctx.fillStyle = g; ctx.fillRect(0, 0, d.w, d.h);
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.beginPath(); ctx.arc(d.w * 0.72, d.h * 0.3, Math.min(d.w, d.h) * 0.22, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.font = `700 ${Math.round(d.w * 0.08)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(d.title, d.w / 2, d.h * 0.52);
+        ctx.font = `400 ${Math.round(d.w * 0.028)}px monospace`;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillText(d.sub, d.w / 2, d.h * 0.59);
+
+        state.tray.push({
+          id: 'demo_' + Math.random().toString(36).slice(2, 8),
+          name: d.name,
+          dataUrl: c.toDataURL('image/png'),
+          width: d.w,
+          height: d.h,
+          exif: { summary: `LEICA Q3 · ${d.sub}`, lat: null, lon: null, locationStatus: 'none', locationLabel: '' },
+        });
+        added++;
+      });
+      renderAll();
+      showToast(added ? `Loaded ${added} demo frames` : `Tray already full (${MAX_PHOTOS})`);
+    }
+
+    function assignPhotoToActivePage(imageId) {
+      const p = state.selectedPage;
+      const slot = getTargetSlotForPage(p);
+      if (!slot) return;
+      slot.imageId = imageId;
+      slot.zoom = 1;
+      slot.panX = 0;
+      slot.panY = 0;
+
+      const imgObj = getImageById(imageId);
+      if (state.global.autoExifCaption && p >= 2 && p <= 7 && imgObj && imgObj.exif && imgObj.exif.summary) {
+        slot.caption = imgObj.exif.summary;
+      }
+      renderAll();
+    }
+
+    function clearAllPhotosOnly() {
+      state.tray = [];
+      state.cover.imageId = null; state.cover.zoom = 1; state.cover.panX = 0; state.cover.panY = 0;
+      state.back.imageId = null; state.back.zoom = 1; state.back.panX = 0; state.back.panY = 0;
+      Object.values(state.pages).forEach(pg => { pg.imageId = null; pg.zoom = 1; pg.panX = 0; pg.panY = 0; });
+      Object.values(state.spreads).forEach(sp => { sp.imageId = null; sp.zoom = 1; sp.panX = 0; sp.panY = 0; });
+      renderAll();
+      showToast('Cleared photo tray and all page photos');
+    }
+
+    // =========================================================================
+    // INTERACTIVE DOM HELPERS
+    // =========================================================================
+    function createRemovePhotoButton(slotObj, label) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.title = `Remove photo from ${label}`;
+      btn.className = 'absolute top-2 right-2 z-30 w-6 h-6 rounded-full bg-black/75 hover:bg-red-600 text-white text-sm leading-none flex items-center justify-center shadow-lg transition cursor-pointer';
+      btn.textContent = '×';
+      btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        slotObj.imageId = null;
+        slotObj.zoom = 1;
+        slotObj.panX = 0;
+        slotObj.panY = 0;
+        renderAll();
+        showToast(`Removed photo from ${label}`);
+      });
+      return btn;
+    }
+
+    function attachPanZoomHandlers(containerEl, imgEl, slotObj, gridOverlay, imgObj) {
+      containerEl.style.cursor = 'grab';
+      let dragging = false, startX = 0, startY = 0, initPanX = 0, initPanY = 0;
+
+      const applyTransform = () => applyCoverImageLayout(containerEl, imgEl, slotObj, imgObj);
+
+      const onPointerDown = (e) => {
+        if (e.target.closest('button')) return;
+        dragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        initPanX = slotObj.panX;
+        initPanY = slotObj.panY;
+        containerEl.style.cursor = 'grabbing';
+        if (gridOverlay) gridOverlay.classList.remove('opacity-0');
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+      };
+
+      const onPointerMove = (e) => {
+        if (!dragging) return;
+        const rect = containerEl.getBoundingClientRect();
+        const layout = getCoverRect(imgObj.width, imgObj.height, rect.width, rect.height, slotObj.zoom, initPanX, initPanY);
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        slotObj.panX = layout.maxPanX > 0 ? clamp(initPanX + dx / layout.maxPanX, -1, 1) : 0;
+        slotObj.panY = layout.maxPanY > 0 ? clamp(initPanY + dy / layout.maxPanY, -1, 1) : 0;
+        applyTransform();
+      };
+
+      const onPointerUp = () => {
+        dragging = false;
+        containerEl.style.cursor = 'grab';
+        if (gridOverlay) gridOverlay.classList.add('opacity-0');
+        window.removeEventListener('pointermove', onPointerMove);
+        window.removeEventListener('pointerup', onPointerUp);
+        renderThumbnails();
+      };
+
+      containerEl.addEventListener('pointerdown', onPointerDown);
+      containerEl.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.1 : -0.1;
+        slotObj.zoom = clamp(Number((slotObj.zoom + delta).toFixed(2)), 1, 4);
+        applyTransform();
+        const slider = document.getElementById('ctrl-zoom-slider');
+        const label = document.getElementById('ctrl-zoom-val');
+        if (slider) slider.value = slotObj.zoom;
+        if (label) label.textContent = slotObj.zoom.toFixed(2) + '×';
+        renderThumbnails();
+      }, { passive: false });
+    }
+
+    // =========================================================================
+    // DOM BUILDERS FOR PAGES & SPREADS
+    // =========================================================================
+    function applyCoverGradientBackground(rootEl) {
+      const c = state.cover;
+      rootEl.style.background = `linear-gradient(${c.angle}deg, ${c.c1}, ${c.c2}, ${c.c3})`;
+      const grain = document.createElement('div');
+      grain.className = 'absolute inset-0 pointer-events-none';
+      grain.style.backgroundImage = `url(${getGrainPatternDataUrl()})`;
+      grain.style.opacity = (c.grain / 100) * 0.45;
+      grain.style.mixBlendMode = 'overlay';
+      rootEl.appendChild(grain);
+    }
+
+    function buildPageDOM(pageNum, opts = {}) {
+      const { isThumb = false, interactive = false } = opts;
+      const paper = getPaper();
+      const root = document.createElement('div');
+      root.className = 'w-full h-full relative overflow-hidden';
+
+      if (pageNum === 1 || pageNum === 8) {
+        const isCover = pageNum === 1;
+        const slot = isCover ? state.cover : state.back;
+        applyCoverGradientBackground(root);
+
+        const imgObj = slot.imageId ? getImageById(slot.imageId) : null;
+        if (imgObj) {
+          const isInset = slot.photoFit === 'inset';
+          const pad = isInset ? state.global.marginPct : 0;
+          const wrap = document.createElement('div');
+          wrap.className = 'absolute overflow-hidden';
+          wrap.style.left = `${pad}%`; wrap.style.right = `${pad}%`;
+          wrap.style.top = `${pad}%`; wrap.style.bottom = `${pad}%`;
+
+          const imgEl = document.createElement('img');
+          imgEl.src = imgObj.dataUrl;
+          imgEl.draggable = false;
+          imgEl.className = 'pointer-events-none select-none';
+          imgEl.style.filter = getFilter(slot.filter).css;
+          wrap.appendChild(imgEl);
+          requestAnimationFrame(() => applyCoverImageLayout(wrap, imgEl, slot, imgObj));
+
+          if (slot.overlayDim > 0) {
+            const dim = document.createElement('div');
+            dim.className = 'absolute inset-0 bg-black pointer-events-none';
+            dim.style.opacity = slot.overlayDim / 100;
+            wrap.appendChild(dim);
+          }
+          root.appendChild(wrap);
+
+          if (interactive) {
+            const grid = document.createElement('div');
+            grid.className = 'absolute inset-0 thirds-grid opacity-0 transition-opacity duration-150 pointer-events-none z-10';
+            wrap.appendChild(grid);
+            attachPanZoomHandlers(root, imgEl, slot, grid, imgObj);
+            root.appendChild(createRemovePhotoButton(slot, isCover ? 'Front Cover' : 'Back Cover'));
+          }
+        }
+
+        if (isCover) {
+          const c = state.cover;
+          const textWrap = document.createElement('div');
+          textWrap.className = 'absolute inset-0 p-[9%] flex flex-col pointer-events-none z-20 text-white';
+          textWrap.style.fontFamily = getFont(c.font).css;
+          if (c.layout === 'top') {
+            textWrap.classList.add('justify-start', 'items-start', 'text-left');
+          } else if (c.layout === 'editorial') {
+            textWrap.classList.add('justify-between', 'items-start', 'text-left');
+          } else {
+            textWrap.classList.add('justify-center', 'items-center', 'text-center');
+          }
+          const titleSize = isThumb ? 'text-[11px]' : 'text-5xl sm:text-6xl';
+          const metaSize = isThumb ? 'text-[3.5px]' : 'text-xs';
+          textWrap.innerHTML = `
+            <div>
+              <div class="font-bold tracking-tight leading-none ${titleSize}" style="text-shadow: 0 2px 16px rgba(0,0,0,0.35)">${c.title || ''}</div>
+              ${c.subtitle ? `<div class="mt-2 opacity-90 ${metaSize}">${c.subtitle}</div>` : ''}
+            </div>
+            <div class="font-mono opacity-90 ${metaSize} ${c.layout === 'editorial' ? 'w-full flex justify-between' : 'mt-4 space-y-0.5'}">
+              <span>${c.date || ''}</span>
+              <span class="${c.layout === 'editorial' ? '' : 'block'}">${c.social || ''}</span>
+            </div>`;
+          root.appendChild(textWrap);
+        } else if (slot.showMeta && (slot.colophon || slot.edition)) {
+          const meta = document.createElement('div');
+          meta.className = 'absolute inset-0 p-[10%] flex flex-col justify-end items-center text-center pointer-events-none z-20 font-mono text-white';
+          meta.style.fontSize = isThumb ? '3px' : '10px';
+          meta.style.textShadow = '0 1px 10px rgba(0,0,0,0.45)';
+          meta.innerHTML = `
+            ${slot.colophon ? `<div class="max-w-[85%]">${slot.colophon}</div>` : ''}
+            ${slot.edition ? `<div class="mt-2 opacity-80">${slot.edition}</div>` : ''}`;
+          root.appendChild(meta);
+        }
+        return root;
+      }
+
+      // INTERIOR PHOTO PAGE (2–7)
+      const pg = state.pages[pageNum];
+      root.style.backgroundColor = paper.hex;
+
+      const pad = state.global.marginPct;
+      const frame = document.createElement('div');
+      frame.className = 'absolute overflow-hidden flex items-center justify-center';
+      if (pg.orientation === 'landscape') {
+        const w = 100 - pad * 2;
+        const h = w * 0.65;
+        frame.style.left = `${pad}%`;
+        frame.style.right = `${pad}%`;
+        frame.style.top = `${(100 - h) / 2}%`;
+        frame.style.height = `${h}%`;
+      } else {
+        frame.style.left = `${pad}%`;
+        frame.style.right = `${pad}%`;
+        frame.style.top = `${pad}%`;
+        frame.style.bottom = `${pad}%`;
+      }
+
+      if (state.global.frameStyle === 'hairline') {
+        frame.style.border = `1px solid ${state.global.paperStock === 'black' ? '#3f3f46' : '#d4d4d8'}`;
+      } else if (state.global.frameStyle === 'film') {
+        frame.style.border = `${isThumb ? 2 : 5}px solid ${state.global.paperStock === 'black' ? '#27272a' : '#111113'}`;
+      }
+
+      const imgObj = pg.imageId ? getImageById(pg.imageId) : null;
+      if (imgObj) {
+        const imgEl = document.createElement('img');
+        imgEl.src = imgObj.dataUrl;
+        imgEl.draggable = false;
+        imgEl.className = 'pointer-events-none select-none';
+        imgEl.style.filter = getFilter(pg.filter).css;
+        frame.appendChild(imgEl);
+        requestAnimationFrame(() => applyCoverImageLayout(frame, imgEl, pg, imgObj));
+
+        if (interactive) {
+          const grid = document.createElement('div');
+          grid.className = 'absolute inset-0 thirds-grid opacity-0 transition-opacity duration-150 pointer-events-none';
+          frame.appendChild(grid);
+          attachPanZoomHandlers(frame, imgEl, pg, grid, imgObj);
+          frame.appendChild(createRemovePhotoButton(pg, `Page ${pageNum}`));
+        }
+      } else {
+        frame.style.backgroundColor = state.global.paperStock === 'black' ? '#1c1c21' : '#f4f4f5';
+        frame.style.border = `1px dashed ${state.global.paperStock === 'black' ? '#3f3f46' : '#a1a1aa'}`;
+        if (!isThumb) {
+          frame.innerHTML = `
+            <div class="text-center p-4 space-y-2" style="color:${paper.muted}">
+              <div class="text-xs font-medium">Page ${pageNum}</div>
+              <div class="text-[10px] opacity-75">Select a photo from the tray or upload one</div>
+              <button type="button" onclick="document.getElementById('input-photo-upload').click()" class="px-3 py-1.5 rounded bg-black/80 text-white text-[11px] hover:bg-black transition">Upload Photo</button>
+            </div>`;
+        }
+      }
+      root.appendChild(frame);
+
+      // Non-overlapping footer row below the photo frame
+      const hasCaption = Boolean(pg.caption && !isThumb);
+      const hasPageNum = state.global.pageNumbers !== 'off';
+      if (hasCaption || hasPageNum) {
+        const footer = document.createElement('div');
+        footer.className = 'absolute font-mono pointer-events-none flex items-baseline justify-between gap-3';
+        footer.style.left = `${pad}%`;
+        footer.style.right = `${pad}%`;
+        footer.style.bottom = `${Math.max(1.8, pad * 0.32)}%`;
+        footer.style.color = paper.muted;
+        footer.style.fontSize = isThumb ? '3px' : '9px';
+
+        const pStr = String(pageNum).padStart(2, '0');
+        const capEl = hasCaption ? document.createElement('span') : null;
+        if (capEl) {
+          capEl.className = 'flex-1 min-w-0 truncate';
+          capEl.textContent = pg.caption;
+        }
+        const numEl = hasPageNum ? document.createElement('span') : null;
+        if (numEl) {
+          numEl.className = 'shrink-0';
+          numEl.textContent = pStr;
+        }
+
+        if (state.global.pageNumbers === 'center' && hasPageNum) {
+          footer.className = 'absolute font-mono pointer-events-none flex flex-col items-center gap-0.5';
+          if (capEl) { capEl.className = 'w-full truncate text-center'; footer.appendChild(capEl); }
+          footer.appendChild(numEl);
+        } else if (pageNum % 2 === 0) {
+          if (numEl) footer.appendChild(numEl);
+          if (capEl) { capEl.style.textAlign = 'right'; footer.appendChild(capEl); }
+        } else {
+          if (capEl) { capEl.style.textAlign = 'left'; footer.appendChild(capEl); }
+          if (numEl) footer.appendChild(numEl);
+        }
+        root.appendChild(footer);
+      }
+      return root;
+    }
+
+    function buildSpreadDOM(spreadKey, opts = {}) {
+      const { isThumb = false, interactive = false, sliceHalf = null } = opts;
+      const paper = getPaper();
+      const sp = state.spreads[spreadKey];
+      const [leftNum, rightNum] = spreadKey.split('-').map(Number);
+
+      const outer = document.createElement('div');
+      outer.className = 'w-full h-full relative overflow-hidden';
+
+      const spread = document.createElement('div');
+      spread.className = 'relative h-full overflow-hidden';
+      spread.style.backgroundColor = paper.hex;
+      if (sliceHalf === 'left') {
+        spread.style.width = '200%'; spread.style.transform = 'translateX(0)';
+      } else if (sliceHalf === 'right') {
+        spread.style.width = '200%'; spread.style.transform = 'translateX(-50%)';
+      } else {
+        spread.style.width = '100%';
+      }
+
+      const isInset = sp.photoFit !== 'fullbleed';
+      const padX = isInset ? state.global.marginPct / 2 : 0;
+      const padY = isInset ? state.global.marginPct : 0;
+      const hasFooter = !isThumb && (state.global.pageNumbers !== 'off' || Boolean(sp.caption));
+      const footerBottomPct = Math.max(1.8, state.global.marginPct * 0.32);
+      const footerHeightPct = hasFooter ? 4.2 : 0;
+
+      const frame = document.createElement('div');
+      frame.className = 'absolute overflow-hidden flex items-center justify-center';
+      frame.style.left = `${padX}%`; frame.style.right = `${padX}%`;
+      frame.style.top = `${padY}%`;
+      frame.style.bottom = `${Math.max(padY, footerBottomPct + footerHeightPct)}%`;
+
+      if (isInset) {
+        if (state.global.frameStyle === 'hairline') {
+          frame.style.border = `1px solid ${state.global.paperStock === 'black' ? '#3f3f46' : '#d4d4d8'}`;
+        } else if (state.global.frameStyle === 'film') {
+          frame.style.border = `${isThumb ? 2 : 5}px solid ${state.global.paperStock === 'black' ? '#27272a' : '#111113'}`;
+        }
+      }
+
+      const imgObj = sp.imageId ? getImageById(sp.imageId) : null;
+      if (imgObj) {
+        const imgEl = document.createElement('img');
+        imgEl.src = imgObj.dataUrl;
+        imgEl.draggable = false;
+        imgEl.className = 'pointer-events-none select-none';
+        imgEl.style.filter = getFilter(sp.filter).css;
+        frame.appendChild(imgEl);
+        requestAnimationFrame(() => applyCoverImageLayout(frame, imgEl, sp, imgObj));
+
+        if (interactive) {
+          const grid = document.createElement('div');
+          grid.className = 'absolute inset-0 thirds-grid opacity-0 transition-opacity duration-150 pointer-events-none';
+          frame.appendChild(grid);
+          attachPanZoomHandlers(frame, imgEl, sp, grid, imgObj);
+          frame.appendChild(createRemovePhotoButton(sp, `Spread ${spreadKey}`));
+        }
+      } else {
+        frame.style.backgroundColor = state.global.paperStock === 'black' ? '#1c1c21' : '#f4f4f5';
+        frame.style.border = `1px dashed ${state.global.paperStock === 'black' ? '#3f3f46' : '#a1a1aa'}`;
+        if (!isThumb) {
+          frame.innerHTML = `
+            <div class="text-center p-4 space-y-2" style="color:${paper.muted}">
+              <div class="text-xs font-medium">Merged Spread (${spreadKey})</div>
+              <div class="text-[10px] opacity-75">Continuous 11" × 8.5" panoramic photo across Pages ${leftNum} & ${rightNum}</div>
+              <button type="button" onclick="document.getElementById('input-photo-upload').click()" class="px-3 py-1.5 rounded bg-black/80 text-white text-[11px] hover:bg-black transition">Upload Photo</button>
+            </div>`;
+        }
+      }
+      spread.appendChild(frame);
+
+      // Subtle center fold/gutter guide
+      if (!sliceHalf) {
+        const fold = document.createElement('div');
+        fold.className = 'absolute inset-y-0 left-1/2 -translate-x-1/2 w-px pointer-events-none z-20';
+        fold.style.borderLeft = `1px dashed ${state.global.paperStock === 'black' ? 'rgba(255,255,255,0.28)' : 'rgba(0,0,0,0.25)'}`;
+        spread.appendChild(fold);
+      }
+
+      // Dedicated non-overlapping footer band strictly below the photo frame
+      if (hasFooter) {
+        const leftEdge = `${isInset ? state.global.marginPct / 2 : 3}%`;
+        const rightEdge = `${isInset ? state.global.marginPct / 2 : 3}%`;
+        const capSide = sp.captionSide || 'right';
+        const leftNumEl = state.global.pageNumbers !== 'off' ? `<span class="shrink-0">${String(leftNum).padStart(2, '0')}</span>` : '<span></span>';
+        const rightNumEl = state.global.pageNumbers !== 'off' ? `<span class="shrink-0">${String(rightNum).padStart(2, '0')}</span>` : '<span></span>';
+        const capHtml = sp.caption
+          ? `<span class="flex-1 min-w-0 truncate ${capSide === 'left' ? 'text-right' : 'text-left'}">${sp.caption}</span>`
+          : '';
+
+        const footerLeft = document.createElement('div');
+        footerLeft.className = 'absolute font-mono pointer-events-none z-20 flex items-baseline justify-between gap-3';
+        footerLeft.style.left = leftEdge; footerLeft.style.right = '51.5%';
+        footerLeft.style.bottom = `${footerBottomPct}%`;
+        footerLeft.style.fontSize = '9px'; footerLeft.style.color = paper.muted;
+
+        const footerRight = document.createElement('div');
+        footerRight.className = 'absolute font-mono pointer-events-none z-20 flex items-baseline justify-between gap-3';
+        footerRight.style.left = '51.5%'; footerRight.style.right = rightEdge;
+        footerRight.style.bottom = `${footerBottomPct}%`;
+        footerRight.style.fontSize = '9px'; footerRight.style.color = paper.muted;
+
+        if (state.global.pageNumbers === 'center') {
+          footerLeft.className = 'absolute font-mono pointer-events-none z-20 flex flex-col items-center gap-0.5';
+          footerRight.className = 'absolute font-mono pointer-events-none z-20 flex flex-col items-center gap-0.5';
+          footerLeft.style.left = leftEdge; footerLeft.style.right = '51.5%';
+          footerRight.style.left = '51.5%'; footerRight.style.right = rightEdge;
+          footerLeft.style.bottom = `${footerBottomPct}%`;
+          footerRight.style.bottom = `${footerBottomPct}%`;
+          footerLeft.innerHTML = `${capSide === 'left' ? capHtml : ''}${leftNumEl}`;
+          footerRight.innerHTML = `${capSide === 'right' ? capHtml : ''}${rightNumEl}`;
+        } else {
+          footerLeft.innerHTML = `${leftNumEl}${capSide === 'left' ? capHtml : ''}`;
+          footerRight.innerHTML = `${capSide === 'right' ? capHtml : ''}${rightNumEl}`;
+        }
+        spread.appendChild(footerLeft);
+        spread.appendChild(footerRight);
+      }
+
+      outer.appendChild(spread);
+      return outer;
+    }
+
+    // =========================================================================
+    // RENDER FUNCTIONS
+    // =========================================================================
+    function updateViewTabs() {
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        const active = btn.dataset.view === state.viewMode;
+        btn.className = active
+          ? 'view-tab px-2.5 py-1 rounded-md text-xs font-medium transition bg-white text-black'
+          : 'view-tab px-2.5 py-1 rounded-md text-xs font-medium transition text-zinc-400 hover:text-white';
+      });
+    }
+
+    function renderTray() {
+      document.getElementById('tray-count').textContent = `(${state.tray.length}/${MAX_PHOTOS})`;
+      const grid = document.getElementById('photo-tray-grid');
+      grid.innerHTML = '';
+      state.tray.forEach(img => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = img.name;
+        btn.className = 'aspect-square rounded overflow-hidden border border-studio-border hover:border-white transition relative group';
+        btn.innerHTML = `<img src="${img.dataUrl}" class="w-full h-full object-cover" alt="${img.name}" />`;
+        btn.onclick = () => assignPhotoToActivePage(img.id);
+        grid.appendChild(btn);
+      });
+    }
+
+    function renderThumbnails() {
+      const strip = document.getElementById('thumbnail-strip');
+      strip.innerHTML = '';
+      for (let p = 1; p <= 8; p++) {
+        const spreadKey = getSpreadKeyForPage(p);
+        const merged = Boolean(spreadKey && state.mergedSpreads[spreadKey]);
+        if (merged && (p === 2 || p === 4 || p === 6)) {
+          const isSelected = state.selectedPage === p || state.selectedPage === p + 1;
+          const btn = document.createElement('button');
+          btn.className = 'flex flex-col items-center gap-1 shrink-0 group focus:outline-none';
+          btn.onclick = () => {
+            state.selectedPage = p;
+            if (state.viewMode !== 'single') { state.viewMode = 'single'; updateViewTabs(); }
+            renderAll();
+          };
+          const box = document.createElement('div');
+          box.className = `h-14 aspect-[11/8.5] rounded-[2px] overflow-hidden relative transition ${
+            isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-studio-panel' : 'ring-1 ring-studio-border opacity-75 group-hover:opacity-100'
+          }`;
+          box.appendChild(buildSpreadDOM(spreadKey, { isThumb: true }));
+          const txt = document.createElement('span');
+          txt.className = `text-[10px] font-mono ${isSelected ? 'text-white font-semibold' : 'text-zinc-500'}`;
+          txt.textContent = `P${spreadKey}`;
+          btn.appendChild(box); btn.appendChild(txt);
+          strip.appendChild(btn);
+          p++;
+          continue;
+        }
+
+        const isSelected = state.selectedPage === p;
+        const btn = document.createElement('button');
+        btn.className = 'flex flex-col items-center gap-1 shrink-0 group focus:outline-none';
+        btn.onclick = () => {
+          state.selectedPage = p;
+          if (state.viewMode !== 'single') { state.viewMode = 'single'; updateViewTabs(); }
+          renderAll();
+        };
+        const box = document.createElement('div');
+        box.className = `h-14 aspect-[5.5/8.5] rounded-[2px] overflow-hidden relative transition ${
+          isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-studio-panel' : 'ring-1 ring-studio-border opacity-75 group-hover:opacity-100'
+        }`;
+        box.appendChild(buildPageDOM(p, { isThumb: true }));
+        const txt = document.createElement('span');
+        txt.className = `text-[10px] font-mono ${isSelected ? 'text-white font-semibold' : 'text-zinc-500'}`;
+        txt.textContent = p === 1 ? 'Cover' : p === 8 ? 'Back' : `P${p}`;
+        btn.appendChild(box); btn.appendChild(txt);
+        strip.appendChild(btn);
+      }
+    }
+
+    function renderStage() {
+      const stage = document.getElementById('canvas-stage');
+      stage.innerHTML = '';
+
+      const p = state.selectedPage;
+      const merged = isSpreadMerged(p);
+      const spreadKey = getSpreadKeyForPage(p);
+      document.getElementById('workspace-page-badge').textContent =
+        p === 1 ? 'PAGE 1 · FRONT COVER'
+        : p === 8 ? 'PAGE 8 · BACK COVER'
+        : merged ? `PAGES ${spreadKey} · MERGED SPREAD (11" × 8.5")`
+        : `PAGE ${p} · PHOTO (5.5" × 8.5")`;
+
+      const activeSlot = getTargetSlotForPage(p);
+      document.getElementById('workspace-hint').textContent =
+        activeSlot && activeSlot.imageId
+          ? 'Drag photo to pan (clamped) · Scroll to zoom · × to remove'
+          : (p === 1 ? 'Live procedural grain preview' : p === 8 ? 'Back cover' : 'Select or upload a photo');
+
+      if (state.viewMode === 'single') {
+        if (merged) {
+          const wrap = document.createElement('div');
+          wrap.className = 'w-full max-w-[780px] zine-page-shadow rounded-[2px] overflow-hidden bg-white my-auto mx-auto shrink-0';
+          wrap.style.aspectRatio = '11 / 8.5';
+          wrap.appendChild(buildSpreadDOM(spreadKey, { interactive: true }));
+          stage.appendChild(wrap);
+        } else {
+          const wrap = document.createElement('div');
+          wrap.className = 'h-full max-h-[68vh] aspect-[5.5/8.5] zine-page-shadow rounded-[2px] overflow-hidden bg-white my-auto mx-auto shrink-0';
+          wrap.appendChild(buildPageDOM(p, { interactive: true }));
+          stage.appendChild(wrap);
+        }
+      } else if (state.viewMode === 'spread') {
+        const spreads = [
+          { left: null, right: 1, label: 'Front Cover' },
+          { left: 2, right: 3, key: '2-3', label: 'Spread 1 (Pages 2–3)' },
+          { left: 4, right: 5, key: '4-5', label: 'Spread 2 (Pages 4–5)' },
+          { left: 6, right: 7, key: '6-7', label: 'Spread 3 (Pages 6–7)' },
+          { left: 8, right: null, label: 'Back Cover' },
+        ];
+        const col = document.createElement('div');
+        col.className = 'flex flex-col gap-8 items-center py-4 mx-auto w-full';
+        spreads.forEach(s => {
+          const grp = document.createElement('div');
+          grp.className = 'flex flex-col items-center gap-2';
+          const isPairMerged = s.key && state.mergedSpreads[s.key];
+          grp.innerHTML = `<span class="text-[11px] font-mono text-zinc-400">${s.label}${isPairMerged ? ' · Merged' : ''}</span>`;
+          const row = document.createElement('div');
+          row.className = 'flex zine-page-shadow rounded-[2px] overflow-hidden';
+
+          if (isPairMerged) {
+            const box = document.createElement('div');
+            box.className = 'w-[420px] sm:w-[500px] aspect-[11/8.5] relative cursor-pointer';
+            box.appendChild(buildSpreadDOM(s.key));
+            box.onclick = () => { state.selectedPage = s.left; state.viewMode = 'single'; updateViewTabs(); renderAll(); };
+            row.appendChild(box);
+          } else {
+            const makeSlot = (pn) => {
+              const box = document.createElement('div');
+              box.className = 'w-[210px] sm:w-[250px] aspect-[5.5/8.5] relative cursor-pointer';
+              box.appendChild(buildPageDOM(pn));
+              box.onclick = () => { state.selectedPage = pn; state.viewMode = 'single'; updateViewTabs(); renderAll(); };
+              return box;
+            };
+            if (s.left) row.appendChild(makeSlot(s.left));
+            if (s.left && s.right) {
+              const crease = document.createElement('div');
+              crease.className = 'w-px bg-black/25 z-10';
+              row.appendChild(crease);
+            }
+            if (s.right) row.appendChild(makeSlot(s.right));
+          }
+          grp.appendChild(row);
+          col.appendChild(grp);
+        });
+        stage.appendChild(col);
+      } else {
+        const sheets = [
+          { title: 'SHEET 1 — SIDE A (Outer)', left: 8, right: 1 },
+          { title: 'SHEET 1 — SIDE B (Flip Short Edge)', left: 2, right: 7 },
+          { title: 'SHEET 2 — SIDE A', left: 6, right: 3 },
+          { title: 'SHEET 2 — SIDE B (Flip Short Edge)', left: 4, right: 5 },
+        ];
+        const grid = document.createElement('div');
+        grid.className = 'grid grid-cols-1 xl:grid-cols-2 gap-6 max-w-4xl w-full py-4 mx-auto';
+        sheets.forEach(sh => {
+          const card = document.createElement('div');
+          card.className = 'bg-studio-panel border border-studio-border rounded-xl p-4 space-y-3';
+          card.innerHTML = `<div class="flex justify-between items-center text-[11px] font-mono text-zinc-400"><span>${sh.title}</span><span>11" × 8.5"</span></div>`;
+          const pair = document.createElement('div');
+          pair.className = 'flex border border-studio-border rounded overflow-hidden relative';
+          [sh.left, sh.right].forEach((pn, i) => {
+            const slot = document.createElement('div');
+            slot.className = 'w-1/2 aspect-[5.5/8.5] relative cursor-pointer';
+            if (isSpreadMerged(pn)) {
+              slot.appendChild(buildSpreadDOM(getSpreadKeyForPage(pn), { isThumb: true, sliceHalf: pn % 2 === 0 ? 'left' : 'right' }));
+            } else {
+              slot.appendChild(buildPageDOM(pn, { isThumb: true }));
+            }
+            const tag = document.createElement('div');
+            tag.className = 'absolute top-2 left-2 px-1.5 py-0.5 rounded bg-black/75 text-white font-mono text-[10px]';
+            tag.textContent = isSpreadMerged(pn) ? `P${pn} (${getSpreadKeyForPage(pn)})` : `P${pn}`;
+            slot.appendChild(tag);
+            slot.onclick = () => { state.selectedPage = pn; state.viewMode = 'single'; updateViewTabs(); renderAll(); };
+            pair.appendChild(slot);
+            if (i === 0) {
+              const fold = document.createElement('div');
+              fold.className = 'w-px border-l border-dashed border-red-400/80 z-10';
+              pair.appendChild(fold);
+            }
+          });
+          card.appendChild(pair);
+          grid.appendChild(card);
+        });
+        stage.appendChild(grid);
+      }
+    }
+
+    function renderControls() {
+      const panel = document.getElementById('controls-panel');
+      const isGlobal = state.controlsTab === 'global';
+      document.getElementById('tab-page').className = !isGlobal
+        ? 'py-2.5 text-xs font-medium border-b-2 border-white text-white transition'
+        : 'py-2.5 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition';
+      document.getElementById('tab-global').className = isGlobal
+        ? 'py-2.5 text-xs font-medium border-b-2 border-white text-white transition'
+        : 'py-2.5 text-xs font-medium border-b-2 border-transparent text-zinc-400 hover:text-zinc-200 transition';
+
+      if (isGlobal) {
+        const g = state.global;
+        panel.innerHTML = `
+          <div class="space-y-4">
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs"><span class="text-zinc-300">Inset Margin</span><span class="font-mono text-zinc-400">${g.marginPct}%</span></div>
+              <input id="g-margin" type="range" min="0" max="18" value="${g.marginPct}" class="w-full accent-white" />
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs text-zinc-300 block">Paper Stock</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${PAPER_STOCKS.map(ps => `<button data-paper="${ps.id}" class="py-1.5 rounded text-[11px] border transition ${g.paperStock === ps.id ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${ps.name.split(' ')[1]}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs text-zinc-300 block">Frame Border</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${['none', 'hairline', 'film'].map(fs => `<button data-frame="${fs}" class="py-1.5 rounded text-[11px] capitalize border transition ${g.frameStyle === fs ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${fs}</button>`).join('')}
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <label class="text-xs text-zinc-300 block">Page Numbers</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${['off', 'center', 'corner'].map(pn => `<button data-pnum="${pn}" class="py-1.5 rounded text-[11px] capitalize border transition ${g.pageNumbers === pn ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${pn}</button>`).join('')}
+              </div>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer pt-1">
+              <input id="g-trim" type="checkbox" ${g.includeTrimMarks ? 'checked' : ''} class="accent-white rounded" />
+              <span>Include Trim Marks</span>
+            </label>
+
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="g-autoexif" type="checkbox" ${g.autoExifCaption ? 'checked' : ''} class="accent-white rounded" />
+              <span>Auto-insert EXIF on placement</span>
+            </label>
+          </div>`;
+
+        document.getElementById('g-margin').oninput = (e) => { g.marginPct = Number(e.target.value); renderAll(); };
+        panel.querySelectorAll('[data-paper]').forEach(b => b.onclick = () => { g.paperStock = b.dataset.paper; renderAll(); });
+        panel.querySelectorAll('[data-frame]').forEach(b => b.onclick = () => { g.frameStyle = b.dataset.frame; renderAll(); });
+        panel.querySelectorAll('[data-pnum]').forEach(b => b.onclick = () => { g.pageNumbers = b.dataset.pnum; renderAll(); });
+        document.getElementById('g-trim').onchange = (e) => { g.includeTrimMarks = e.target.checked; };
+        document.getElementById('g-autoexif').onchange = (e) => { g.autoExifCaption = e.target.checked; };
+        return;
+      }
+
+      // FRONT COVER CONTROLS
+      if (state.selectedPage === 1) {
+        const c = state.cover;
+        panel.innerHTML = `
+          <div class="space-y-4">
+            <div class="space-y-2">
+              <label class="text-xs font-medium text-zinc-300 block">Cover Text</label>
+              <input id="c-title" type="text" value="${c.title}" placeholder="Title" class="w-full px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+              <input id="c-subtitle" type="text" value="${c.subtitle}" placeholder="Subtitle (optional)" class="w-full px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+              <div class="grid grid-cols-2 gap-1.5">
+                <input id="c-date" type="text" value="${c.date}" placeholder="Date" class="px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+                <input id="c-social" type="text" value="${c.social}" placeholder="@tag" class="px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+              ${FONTS.map(f => `<button data-font="${f.id}" class="py-1.5 rounded text-[11px] border transition ${c.font === f.id ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${f.name}</button>`).join('')}
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5">
+              ${['center', 'top', 'editorial'].map(ly => `<button data-layout="${ly}" class="py-1.5 rounded text-[11px] capitalize border transition ${c.layout === ly ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${ly}</button>`).join('')}
+            </div>
+
+            <div class="space-y-2">
+              <label class="text-xs font-medium text-zinc-300 block">Gradient Presets (Cover & Back)</label>
+              <div class="grid grid-cols-3 gap-1.5">
+                ${GRADIENT_PRESETS.map(p => `<button data-preset="${p.id}" class="h-7 rounded border border-studio-border hover:border-white transition" title="${p.name}" style="background:linear-gradient(${p.angle}deg,${p.c1},${p.c2},${p.c3})"></button>`).join('')}
+              </div>
+              <div class="flex items-center gap-2 pt-1">
+                <input id="c-c1" type="color" value="${c.c1}" class="w-8 h-6 bg-transparent border-0 cursor-pointer" />
+                <input id="c-c2" type="color" value="${c.c2}" class="w-8 h-6 bg-transparent border-0 cursor-pointer" />
+                <input id="c-c3" type="color" value="${c.c3}" class="w-8 h-6 bg-transparent border-0 cursor-pointer" />
+                <span class="text-[10px] text-zinc-500 ml-auto">3 Colors</span>
+              </div>
+              <div class="flex justify-between text-[11px]"><span class="text-zinc-400">Angle</span><span class="font-mono text-zinc-400">${c.angle}°</span></div>
+              <input id="c-angle" type="range" min="0" max="360" value="${c.angle}" class="w-full accent-white" />
+              <div class="flex justify-between text-[11px]"><span class="text-zinc-400">Grain Noise</span><span class="font-mono text-zinc-400">${c.grain}%</span></div>
+              <input id="c-grain" type="range" min="0" max="100" value="${c.grain}" class="w-full accent-white" />
+            </div>
+
+            ${c.imageId ? `
+            <div class="pt-3 border-t border-studio-border space-y-2.5">
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-cfit="fullbleed" class="py-1.5 rounded text-xs border ${c.photoFit === 'fullbleed' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Full Bleed</button>
+                <button data-cfit="inset" class="py-1.5 rounded text-xs border ${c.photoFit === 'inset' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Inset Frame</button>
+              </div>
+              <div class="flex justify-between text-xs"><span class="text-zinc-300">Zoom</span><span id="ctrl-zoom-val" class="font-mono text-zinc-400">${c.zoom.toFixed(2)}×</span></div>
+              <input id="ctrl-zoom-slider" type="range" min="1" max="4" step="0.05" value="${c.zoom}" class="w-full accent-white" />
+              <div class="flex justify-between text-xs"><span class="text-zinc-300">Text Overlay Dim</span><span class="font-mono text-zinc-400">${c.overlayDim}%</span></div>
+              <input id="c-dim" type="range" min="0" max="80" value="${c.overlayDim}" class="w-full accent-white" />
+              <div class="grid grid-cols-5 gap-1">
+                ${FILTERS.map(f => `<button data-cfilter="${f.id}" class="py-1 rounded text-[10px] border ${c.filter === f.id ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${f.name}</button>`).join('')}
+              </div>
+            </div>` : ''}
+          </div>`;
+
+        document.getElementById('c-title').oninput = (e) => { c.title = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('c-subtitle').oninput = (e) => { c.subtitle = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('c-date').oninput = (e) => { c.date = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('c-social').oninput = (e) => { c.social = e.target.value; renderStage(); renderThumbnails(); };
+        panel.querySelectorAll('[data-font]').forEach(b => b.onclick = () => { c.font = b.dataset.font; renderAll(); });
+        panel.querySelectorAll('[data-layout]').forEach(b => b.onclick = () => { c.layout = b.dataset.layout; renderAll(); });
+        panel.querySelectorAll('[data-preset]').forEach(b => b.onclick = () => {
+          const p = GRADIENT_PRESETS.find(x => x.id === b.dataset.preset);
+          if (p) { c.c1 = p.c1; c.c2 = p.c2; c.c3 = p.c3; c.angle = p.angle; renderAll(); }
+        });
+        document.getElementById('c-c1').oninput = (e) => { c.c1 = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('c-c2').oninput = (e) => { c.c2 = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('c-c3').oninput = (e) => { c.c3 = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('c-angle').oninput = (e) => { c.angle = Number(e.target.value); renderStage(); renderThumbnails(); };
+        document.getElementById('c-grain').oninput = (e) => { c.grain = Number(e.target.value); renderStage(); renderThumbnails(); };
+        if (c.imageId) {
+          panel.querySelectorAll('[data-cfit]').forEach(b => b.onclick = () => { c.photoFit = b.dataset.cfit; c.panX = 0; c.panY = 0; renderAll(); });
+          document.getElementById('ctrl-zoom-slider').oninput = (e) => {
+            c.zoom = Number(e.target.value);
+            document.getElementById('ctrl-zoom-val').textContent = c.zoom.toFixed(2) + '×';
+            renderStage(); renderThumbnails();
+          };
+          document.getElementById('c-dim').oninput = (e) => { c.overlayDim = Number(e.target.value); renderStage(); renderThumbnails(); };
+          panel.querySelectorAll('[data-cfilter]').forEach(b => b.onclick = () => { c.filter = b.dataset.cfilter; renderAll(); });
+        }
+        return;
+      }
+
+      // BACK COVER CONTROLS
+      if (state.selectedPage === 8) {
+        const b = state.back;
+        panel.innerHTML = `
+          <div class="space-y-4">
+            <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+              <input id="b-show" type="checkbox" ${b.showMeta ? 'checked' : ''} class="accent-white rounded" />
+              <span>Show Colophon / Edition Text</span>
+            </label>
+            <input id="b-colophon" type="text" value="${b.colophon}" placeholder="Colophon text (optional)" class="w-full px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+            <input id="b-edition" type="text" value="${b.edition}" placeholder="Edition stamp (optional)" class="w-full px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+            ${b.imageId ? `
+            <div class="pt-3 border-t border-studio-border space-y-2.5">
+              <div class="grid grid-cols-2 gap-1.5">
+                <button data-bfit="inset" class="py-1.5 rounded text-xs border ${b.photoFit === 'inset' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Inset Frame</button>
+                <button data-bfit="fullbleed" class="py-1.5 rounded text-xs border ${b.photoFit === 'fullbleed' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Full Bleed</button>
+              </div>
+              <div class="flex justify-between text-xs"><span class="text-zinc-300">Zoom</span><span id="ctrl-zoom-val" class="font-mono text-zinc-400">${b.zoom.toFixed(2)}×</span></div>
+              <input id="ctrl-zoom-slider" type="range" min="1" max="4" step="0.05" value="${b.zoom}" class="w-full accent-white" />
+              <div class="flex justify-between text-xs"><span class="text-zinc-300">Text Overlay Dim</span><span class="font-mono text-zinc-400">${b.overlayDim}%</span></div>
+              <input id="b-dim" type="range" min="0" max="80" value="${b.overlayDim}" class="w-full accent-white" />
+              <div class="grid grid-cols-5 gap-1">
+                ${FILTERS.map(f => `<button data-bfilter="${f.id}" class="py-1 rounded text-[10px] border ${b.filter === f.id ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${f.name}</button>`).join('')}
+              </div>
+            </div>` : ''}
+          </div>`;
+
+        document.getElementById('b-show').onchange = (e) => { b.showMeta = e.target.checked; renderStage(); renderThumbnails(); };
+        document.getElementById('b-colophon').oninput = (e) => { b.colophon = e.target.value; renderStage(); renderThumbnails(); };
+        document.getElementById('b-edition').oninput = (e) => { b.edition = e.target.value; renderStage(); renderThumbnails(); };
+        if (b.imageId) {
+          panel.querySelectorAll('[data-bfit]').forEach(btn => btn.onclick = () => { b.photoFit = btn.dataset.bfit; b.panX = 0; b.panY = 0; renderAll(); });
+          document.getElementById('ctrl-zoom-slider').oninput = (e) => {
+            b.zoom = Number(e.target.value);
+            document.getElementById('ctrl-zoom-val').textContent = b.zoom.toFixed(2) + '×';
+            renderStage(); renderThumbnails();
+          };
+          document.getElementById('b-dim').oninput = (e) => { b.overlayDim = Number(e.target.value); renderStage(); renderThumbnails(); };
+          panel.querySelectorAll('[data-bfilter]').forEach(btn => btn.onclick = () => { b.filter = btn.dataset.bfilter; renderAll(); });
+        }
+        return;
+      }
+
+      // INTERIOR PAGES (2–7) or MERGED SPREAD
+      const spreadKey = getSpreadKeyForPage(state.selectedPage);
+      const isMerged = isSpreadMerged(state.selectedPage);
+      const pg = isMerged ? state.spreads[spreadKey] : state.pages[state.selectedPage];
+      const activeImgObj = pg.imageId ? getImageById(pg.imageId) : null;
+      const exif = activeImgObj ? activeImgObj.exif : null;
+
+      panel.innerHTML = `
+        <div class="space-y-4">
+          <div class="p-2.5 rounded-lg bg-studio-bg border border-studio-border flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-medium text-zinc-200">Pages ${spreadKey.replace('-', ' & ')}</div>
+              <div class="text-[10px] text-zinc-500">${isMerged ? 'Merged double-page spread' : 'Two separate single pages'}</div>
+            </div>
+            <button id="ctrl-toggle-merge" class="px-2.5 py-1.5 rounded text-[11px] font-semibold transition ${isMerged ? 'bg-studio-surface text-zinc-200 border border-studio-border hover:bg-zinc-700' : 'bg-white text-black hover:bg-zinc-200'}">
+              ${isMerged ? 'Split Spread' : 'Merge Spread'}
+            </button>
+          </div>
+
+          ${isMerged ? `
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-spfit="inset" class="py-1.5 rounded text-xs border ${pg.photoFit !== 'fullbleed' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Inset Frame</button>
+            <button data-spfit="fullbleed" class="py-1.5 rounded text-xs border ${pg.photoFit === 'fullbleed' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Full Bleed</button>
+          </div>` : `
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-orient="portrait" class="py-1.5 rounded text-xs border ${pg.orientation === 'portrait' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Portrait</button>
+            <button data-orient="landscape" class="py-1.5 rounded text-xs border ${pg.orientation === 'landscape' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Landscape</button>
+          </div>`}
+
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs"><span class="text-zinc-300">Zoom</span><span id="ctrl-zoom-val" class="font-mono text-zinc-400">${pg.zoom.toFixed(2)}×</span></div>
+            <input id="ctrl-zoom-slider" type="range" min="1" max="4" step="0.05" value="${pg.zoom}" class="w-full accent-white" />
+          </div>
+
+          <div class="grid grid-cols-5 gap-1">
+            ${FILTERS.map(f => `<button data-pfilter="${f.id}" class="py-1 rounded text-[10px] border ${pg.filter === f.id ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">${f.name}</button>`).join('')}
+          </div>
+
+          <div class="space-y-1.5">
+            <label class="text-xs font-medium text-zinc-300 block">Margin Caption</label>
+            <input id="p-caption" type="text" value="${pg.caption}" placeholder="Optional caption..." class="w-full px-2.5 py-1.5 rounded bg-studio-bg border border-studio-border text-xs text-white" />
+            ${isMerged ? `
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-[11px] text-zinc-400">Caption Side</span>
+              <div class="grid grid-cols-2 gap-1 w-32">
+                <button data-capside="left" class="py-1 rounded text-[10px] border transition ${(pg.captionSide || 'right') === 'left' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Left</button>
+                <button data-capside="right" class="py-1 rounded text-[10px] border transition ${(pg.captionSide || 'right') === 'right' ? 'bg-white text-black border-white font-semibold' : 'bg-studio-bg text-zinc-400 border-studio-border'}">Right</button>
+              </div>
+            </div>` : ''}
+          </div>
+
+          ${exif ? `
+          <div class="p-2.5 rounded-lg bg-studio-bg border border-studio-border space-y-2">
+            <div class="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">Photo EXIF & Location</div>
+            <div class="text-[11px] font-mono text-zinc-200">${exif.summary || 'No EXIF metadata detected'}</div>
+            ${exif.summary ? `<button id="btn-insert-exif" class="w-full py-1 rounded bg-studio-surface border border-studio-border hover:bg-zinc-700 text-[11px] text-zinc-200 transition">Insert EXIF as caption</button>` : ''}
+            ${exif.locationStatus === 'loading' ? `<div class="text-[10px] text-zinc-400">Looking up location...</div>` : ''}
+            ${exif.locationStatus === 'found' ? `<button id="btn-insert-loc" class="w-full py-1 rounded bg-studio-surface border border-studio-border hover:bg-zinc-700 text-[11px] text-amber-300 transition">Insert location: ${exif.locationLabel}</button>` : ''}
+            ${exif.locationStatus === 'unavailable' ? `<div class="text-[10px] text-zinc-500">Location unavailable offline</div>` : ''}
+          </div>` : ''}
+        </div>`;
+
+      document.getElementById('ctrl-toggle-merge').onclick = () => {
+        state.mergedSpreads[spreadKey] = !state.mergedSpreads[spreadKey];
+        renderAll();
+        showToast(state.mergedSpreads[spreadKey] ? `Merged Pages ${spreadKey}` : `Split Pages ${spreadKey}`);
+      };
+      if (isMerged) {
+        panel.querySelectorAll('[data-spfit]').forEach(b => b.onclick = () => { pg.photoFit = b.dataset.spfit; pg.panX = 0; pg.panY = 0; renderAll(); });
+      } else {
+        panel.querySelectorAll('[data-orient]').forEach(b => b.onclick = () => { pg.orientation = b.dataset.orient; pg.panX = 0; pg.panY = 0; renderAll(); });
+      }
+      document.getElementById('ctrl-zoom-slider').oninput = (e) => {
+        pg.zoom = Number(e.target.value);
+        document.getElementById('ctrl-zoom-val').textContent = pg.zoom.toFixed(2) + '×';
+        renderStage(); renderThumbnails();
+      };
+      panel.querySelectorAll('[data-pfilter]').forEach(b => b.onclick = () => { pg.filter = b.dataset.pfilter; renderAll(); });
+      document.getElementById('p-caption').oninput = (e) => { pg.caption = e.target.value; renderStage(); };
+      if (isMerged) {
+        panel.querySelectorAll('[data-capside]').forEach(b => b.onclick = () => { pg.captionSide = b.dataset.capside; renderAll(); });
+      }
+      const btnExif = document.getElementById('btn-insert-exif');
+      if (btnExif) btnExif.onclick = () => { pg.caption = exif.summary; renderAll(); };
+      const btnLoc = document.getElementById('btn-insert-loc');
+      if (btnLoc) btnLoc.onclick = () => { pg.caption = pg.caption ? `${pg.caption} · ${exif.locationLabel}` : exif.locationLabel; renderAll(); };
+    }
+
+    function renderAll() {
+      renderControls();
+      renderTray();
+      renderStage();
+      renderThumbnails();
+    }
+
+    // =========================================================================
+    // 300 DPI CANVAS & PDF EXPORT ENGINE
+    // =========================================================================
+    function drawTrimMarks(ctx) {
+      if (!state.global.includeTrimMarks) return;
+      ctx.save();
+      ctx.strokeStyle = '#71717a';
+      ctx.lineWidth = 2;
+      const len = 45, off = 18;
+      [[off, off, 1, 1], [DPI_WIDTH - off, off, -1, 1], [off, DPI_HEIGHT - off, 1, -1], [DPI_WIDTH - off, DPI_HEIGHT - off, -1, -1]].forEach(([x, y, dx, dy]) => {
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + dx * len, y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + dy * len); ctx.stroke();
+      });
+      ctx.restore();
+    }
+
+    async function renderCoverOrBackToCanvas(ctx, isCover) {
+      const slot = isCover ? state.cover : state.back;
+      const c = state.cover;
+
+      // Shared procedural grainy gradient background for BOTH Front & Back Cover
+      const rad = (c.angle * Math.PI) / 180;
+      const x1 = DPI_WIDTH / 2 - Math.cos(rad) * DPI_WIDTH * 0.7;
+      const y1 = DPI_HEIGHT / 2 - Math.sin(rad) * DPI_HEIGHT * 0.7;
+      const x2 = DPI_WIDTH / 2 + Math.cos(rad) * DPI_WIDTH * 0.7;
+      const y2 = DPI_HEIGHT / 2 + Math.sin(rad) * DPI_HEIGHT * 0.7;
+      const g = ctx.createLinearGradient(x1, y1, x2, y2);
+      g.addColorStop(0, c.c1); g.addColorStop(0.5, c.c2); g.addColorStop(1, c.c3);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, DPI_WIDTH, DPI_HEIGHT);
+
+      if (c.grain > 0) {
+        const grainImg = await loadImage(getGrainPatternDataUrl());
+        const pat = ctx.createPattern(grainImg, 'repeat');
+        ctx.save();
+        ctx.globalAlpha = (c.grain / 100) * 0.45;
+        ctx.globalCompositeOperation = 'overlay';
+        ctx.fillStyle = pat;
+        ctx.fillRect(0, 0, DPI_WIDTH, DPI_HEIGHT);
+        ctx.restore();
+      }
+
+      const imgObj = slot.imageId ? getImageById(slot.imageId) : null;
+      if (imgObj) {
+        const img = await loadImage(imgObj.dataUrl);
+        const pad = slot.photoFit === 'inset' ? DPI_WIDTH * (state.global.marginPct / 100) : 0;
+        const fx = pad, fy = pad, fw = DPI_WIDTH - pad * 2, fh = DPI_HEIGHT - pad * 2;
+        const rect = getCoverRect(imgObj.width, imgObj.height, fw, fh, slot.zoom, slot.panX, slot.panY);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip();
+        ctx.filter = getFilter(slot.filter).canvasFilter;
+        ctx.drawImage(img, fx + rect.left, fy + rect.top, rect.drawW, rect.drawH);
+        ctx.restore();
+
+        if (slot.overlayDim > 0) {
+          ctx.fillStyle = `rgba(0,0,0,${slot.overlayDim / 100})`;
+          ctx.fillRect(fx, fy, fw, fh);
+        }
+      }
+
+      if (isCover) {
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 28;
+        const fontFamily = getFont(c.font).css;
+        ctx.font = `700 220px ${fontFamily}`;
+        if (c.layout === 'top') {
+          ctx.textAlign = 'left';
+          ctx.fillText(c.title || '', 150, 320);
+          ctx.font = '400 36px "Space Mono", monospace';
+          ctx.fillText(`${c.date || ''}   ${c.social || ''}`.trim(), 150, 410);
+        } else if (c.layout === 'editorial') {
+          ctx.textAlign = 'left';
+          ctx.fillText(c.title || '', 150, 320);
+          ctx.font = '400 36px "Space Mono", monospace';
+          ctx.fillText(c.date || '', 150, DPI_HEIGHT - 160);
+          ctx.textAlign = 'right';
+          ctx.fillText(c.social || '', DPI_WIDTH - 150, DPI_HEIGHT - 160);
+        } else {
+          ctx.textAlign = 'center';
+          ctx.fillText(c.title || '', DPI_WIDTH / 2, DPI_HEIGHT / 2);
+          ctx.font = '400 36px "Space Mono", monospace';
+          ctx.fillText(c.date || '', DPI_WIDTH / 2, DPI_HEIGHT / 2 + 120);
+          ctx.fillText(c.social || '', DPI_WIDTH / 2, DPI_HEIGHT / 2 + 175);
+        }
+        ctx.restore();
+      } else if (slot.showMeta && (slot.colophon || slot.edition)) {
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 18;
+        ctx.textAlign = 'center';
+        ctx.font = '400 28px "Space Mono", monospace';
+        if (slot.colophon) ctx.fillText(slot.colophon, DPI_WIDTH / 2, DPI_HEIGHT - 220);
+        if (slot.edition) ctx.fillText(slot.edition, DPI_WIDTH / 2, DPI_HEIGHT - 170);
+        ctx.restore();
+      }
+    }
+
+    async function renderSpreadToCanvas300Dpi(ctx, spreadKey) {
+      const SW = DPI_WIDTH * 2;
+      const SH = DPI_HEIGHT;
+      const paper = getPaper();
+      const sp = state.spreads[spreadKey];
+      const [leftNum, rightNum] = spreadKey.split('-').map(Number);
+
+      ctx.fillStyle = paper.hex;
+      ctx.fillRect(0, 0, SW, SH);
+
+      const isInset = sp.photoFit !== 'fullbleed';
+      const padX = isInset ? DPI_WIDTH * (state.global.marginPct / 100) : 0;
+      const padY = isInset ? SH * (state.global.marginPct / 100) : 0;
+      const hasFooter = state.global.pageNumbers !== 'off' || Boolean(sp.caption);
+      const footerY = SH - Math.max(54, SH * (state.global.marginPct * 0.0032));
+      const footerBandH = hasFooter ? 92 : 0;
+      const fx = padX, fy = padY, fw = SW - padX * 2, fh = Math.max(200, SH - padY - Math.max(padY, footerBandH + 28));
+
+      const imgObj = sp.imageId ? getImageById(sp.imageId) : null;
+      if (imgObj) {
+        const img = await loadImage(imgObj.dataUrl);
+        const rect = getCoverRect(imgObj.width, imgObj.height, fw, fh, sp.zoom, sp.panX, sp.panY);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip();
+        ctx.filter = getFilter(sp.filter).canvasFilter;
+        ctx.drawImage(img, fx + rect.left, fy + rect.top, rect.drawW, rect.drawH);
+        ctx.restore();
+      }
+      if (isInset) {
+        if (state.global.frameStyle === 'hairline') {
+          ctx.strokeStyle = state.global.paperStock === 'black' ? '#3f3f46' : '#d4d4d8';
+          ctx.lineWidth = 3; ctx.strokeRect(fx, fy, fw, fh);
+        } else if (state.global.frameStyle === 'film') {
+          ctx.strokeStyle = state.global.paperStock === 'black' ? '#27272a' : '#111113';
+          ctx.lineWidth = 14; ctx.strokeRect(fx, fy, fw, fh);
+        }
+      }
+
+      if (hasFooter) {
+        ctx.fillStyle = paper.muted;
+        ctx.font = '400 24px "Space Mono", monospace';
+        const y = footerY;
+        const leftEdge = isInset ? padX : DPI_WIDTH * 0.06;
+        const rightEdge = SW - (isInset ? padX : DPI_WIDTH * 0.06);
+        const capSide = sp.captionSide || 'right';
+        const lStr = String(leftNum).padStart(2, '0');
+        const rStr = String(rightNum).padStart(2, '0');
+        const gap = 36;
+        const lNumW = state.global.pageNumbers !== 'off' ? ctx.measureText(lStr).width : 0;
+        const rNumW = state.global.pageNumbers !== 'off' ? ctx.measureText(rStr).width : 0;
+        const halfMaxW = DPI_WIDTH - leftEdge - 60 - Math.max(lNumW, rNumW) - gap;
+
+        if (state.global.pageNumbers === 'center') {
+          ctx.textAlign = 'center';
+          if (sp.caption && capSide === 'left') ctx.fillText(sp.caption, DPI_WIDTH * 0.5, y - 36, DPI_WIDTH * 0.82);
+          if (sp.caption && capSide === 'right') ctx.fillText(sp.caption, DPI_WIDTH * 1.5, y - 36, DPI_WIDTH * 0.82);
+          ctx.fillText(lStr, DPI_WIDTH * 0.5, y);
+          ctx.fillText(rStr, DPI_WIDTH * 1.5, y);
+        } else {
+          if (state.global.pageNumbers !== 'off') {
+            ctx.textAlign = 'left'; ctx.fillText(lStr, leftEdge, y);
+            ctx.textAlign = 'right'; ctx.fillText(rStr, rightEdge, y);
+          }
+          if (sp.caption) {
+            if (capSide === 'left') {
+              ctx.textAlign = 'right';
+              ctx.fillText(sp.caption, DPI_WIDTH - 40, y, Math.max(100, halfMaxW));
+            } else {
+              ctx.textAlign = 'left';
+              ctx.fillText(sp.caption, DPI_WIDTH + 40, y, Math.max(100, halfMaxW));
+            }
+          }
+        }
+      }
+    }
+
+    async function renderPageToCanvas300Dpi(ctx, pageNum) {
+      ctx.clearRect(0, 0, DPI_WIDTH, DPI_HEIGHT);
+      if (pageNum === 1) { await renderCoverOrBackToCanvas(ctx, true); drawTrimMarks(ctx); return; }
+      if (pageNum === 8) { await renderCoverOrBackToCanvas(ctx, false); drawTrimMarks(ctx); return; }
+
+      if (isSpreadMerged(pageNum)) {
+        const sk = getSpreadKeyForPage(pageNum);
+        const sc = document.createElement('canvas');
+        sc.width = DPI_WIDTH * 2; sc.height = DPI_HEIGHT;
+        await renderSpreadToCanvas300Dpi(sc.getContext('2d'), sk);
+        const sx = pageNum % 2 === 0 ? 0 : DPI_WIDTH;
+        ctx.drawImage(sc, sx, 0, DPI_WIDTH, DPI_HEIGHT, 0, 0, DPI_WIDTH, DPI_HEIGHT);
+        drawTrimMarks(ctx);
+        return;
+      }
+
+      const paper = getPaper();
+      const pg = state.pages[pageNum];
+      ctx.fillStyle = paper.hex;
+      ctx.fillRect(0, 0, DPI_WIDTH, DPI_HEIGHT);
+
+      const pad = DPI_WIDTH * (state.global.marginPct / 100);
+      let fx = pad, fy = pad, fw = DPI_WIDTH - pad * 2, fh = DPI_HEIGHT - pad * 2;
+      if (pg.orientation === 'landscape') {
+        fh = fw * 0.65;
+        fy = (DPI_HEIGHT - fh) / 2;
+      }
+
+      const imgObj = pg.imageId ? getImageById(pg.imageId) : null;
+      if (imgObj) {
+        const img = await loadImage(imgObj.dataUrl);
+        const rect = getCoverRect(imgObj.width, imgObj.height, fw, fh, pg.zoom, pg.panX, pg.panY);
+        ctx.save();
+        ctx.beginPath(); ctx.rect(fx, fy, fw, fh); ctx.clip();
+        ctx.filter = getFilter(pg.filter).canvasFilter;
+        ctx.drawImage(img, fx + rect.left, fy + rect.top, rect.drawW, rect.drawH);
+        ctx.restore();
+      }
+      if (state.global.frameStyle === 'hairline') {
+        ctx.strokeStyle = state.global.paperStock === 'black' ? '#3f3f46' : '#d4d4d8';
+        ctx.lineWidth = 3; ctx.strokeRect(fx, fy, fw, fh);
+      } else if (state.global.frameStyle === 'film') {
+        ctx.strokeStyle = state.global.paperStock === 'black' ? '#27272a' : '#111113';
+        ctx.lineWidth = 14; ctx.strokeRect(fx, fy, fw, fh);
+      }
+
+      if (pg.caption || state.global.pageNumbers !== 'off') {
+        ctx.fillStyle = paper.muted;
+        ctx.font = '400 24px "Space Mono", monospace';
+        const y = DPI_HEIGHT - Math.max(54, pad * 0.36);
+        const pStr = String(pageNum).padStart(2, '0');
+        const gap = 36;
+        const numWidth = state.global.pageNumbers !== 'off' ? ctx.measureText(pStr).width : 0;
+
+        if (state.global.pageNumbers === 'center') {
+          ctx.textAlign = 'center';
+          if (pg.caption) ctx.fillText(pg.caption, DPI_WIDTH / 2, y - 36, fw);
+          ctx.fillText(pStr, DPI_WIDTH / 2, y);
+        } else if (pageNum % 2 === 0) {
+          if (state.global.pageNumbers !== 'off') { ctx.textAlign = 'left'; ctx.fillText(pStr, fx, y); }
+          if (pg.caption) { ctx.textAlign = 'right'; ctx.fillText(pg.caption, fx + fw, y, Math.max(100, fw - numWidth - gap)); }
+        } else {
+          if (pg.caption) { ctx.textAlign = 'left'; ctx.fillText(pg.caption, fx, y, Math.max(100, fw - numWidth - gap)); }
+          if (state.global.pageNumbers !== 'off') { ctx.textAlign = 'right'; ctx.fillText(pStr, fx + fw, y); }
+        }
+      }
+      drawTrimMarks(ctx);
+    }
+
+    async function runPdfExport() {
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('jsPDF library is unavailable. Check your connection.');
+        return;
+      }
+      const format = document.querySelector('input[name="export-format"]:checked').value;
+      const includeFold = document.getElementById('export-fold-line').checked;
+      const pWrap = document.getElementById('export-progress-wrap');
+      const pBar = document.getElementById('export-progress-bar');
+      const pPct = document.getElementById('export-progress-pct');
+      const pLabel = document.getElementById('export-progress-label');
+      pWrap.classList.remove('hidden');
+
+      const { jsPDF } = window.jspdf;
+      const off = document.createElement('canvas');
+
+      try {
+        if (format === 'pages') {
+          const pdf = new jsPDF({ orientation: 'portrait', unit: 'in', format: [5.5, 8.5] });
+          off.width = DPI_WIDTH; off.height = DPI_HEIGHT;
+          const ctx = off.getContext('2d');
+          for (let p = 1; p <= 8; p++) {
+            const pct = Math.round(((p - 1) / 8) * 100);
+            pLabel.textContent = `Rendering Page ${p}/8...`; pPct.textContent = pct + '%'; pBar.style.width = pct + '%';
+            await renderPageToCanvas300Dpi(ctx, p);
+            if (p > 1) pdf.addPage([5.5, 8.5], 'portrait');
+            pdf.addImage(off.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, 5.5, 8.5);
+          }
+          pdf.save(`${(state.cover.title || 'zine').toLowerCase().replace(/\s+/g, '_')}_pages_300dpi.pdf`);
+        } else {
+          const pdf = new jsPDF({ orientation: 'landscape', unit: 'in', format: [11, 8.5] });
+          const pairs = [[8, 1], [2, 7], [6, 3], [4, 5]];
+          const halfCanvas = document.createElement('canvas');
+          halfCanvas.width = DPI_WIDTH; halfCanvas.height = DPI_HEIGHT;
+          const halfCtx = halfCanvas.getContext('2d');
+
+          off.width = DPI_WIDTH * 2; off.height = DPI_HEIGHT;
+          const ctx = off.getContext('2d');
+
+          for (let i = 0; i < pairs.length; i++) {
+            const [leftP, rightP] = pairs[i];
+            const pct = Math.round((i / pairs.length) * 100);
+            pLabel.textContent = `Rendering Sheet ${i + 1}/4 ([${leftP}|${rightP}])...`; pPct.textContent = pct + '%'; pBar.style.width = pct + '%';
+
+            await renderPageToCanvas300Dpi(halfCtx, leftP);
+            ctx.drawImage(halfCanvas, 0, 0);
+            await renderPageToCanvas300Dpi(halfCtx, rightP);
+            ctx.drawImage(halfCanvas, DPI_WIDTH, 0);
+
+            if (includeFold) {
+              ctx.save();
+              ctx.strokeStyle = 'rgba(120,120,120,0.45)';
+              ctx.setLineDash([16, 16]);
+              ctx.lineWidth = 2;
+              ctx.beginPath(); ctx.moveTo(DPI_WIDTH, 0); ctx.lineTo(DPI_WIDTH, DPI_HEIGHT); ctx.stroke();
+              ctx.restore();
+            }
+
+            if (i > 0) pdf.addPage([11, 8.5], 'landscape');
+            pdf.addImage(off.toDataURL('image/jpeg', 0.94), 'JPEG', 0, 0, 11, 8.5);
+          }
+          pdf.save(`${(state.cover.title || 'zine').toLowerCase().replace(/\s+/g, '_')}_imposed_300dpi.pdf`);
+        }
+
+        pLabel.textContent = 'Done!'; pPct.textContent = '100%'; pBar.style.width = '100%';
+        showToast('300 DPI PDF exported successfully!');
+        setTimeout(() => {
+          document.getElementById('modal-export').classList.add('hidden');
+          document.getElementById('modal-export').classList.remove('flex');
+          pWrap.classList.add('hidden'); pBar.style.width = '0%';
+        }, 700);
+      } catch (err) {
+        showToast('PDF export failed: ' + err.message);
+        pWrap.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // INIT & EVENT WIRING
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.view-tab').forEach(btn => {
+        btn.onclick = () => { state.viewMode = btn.dataset.view; updateViewTabs(); renderStage(); };
+      });
+      document.getElementById('tab-page').onclick = () => { state.controlsTab = 'page'; renderControls(); };
+      document.getElementById('tab-global').onclick = () => { state.controlsTab = 'global'; renderControls(); };
+
+      document.getElementById('btn-upload-photos').onclick = () => document.getElementById('input-photo-upload').click();
+      document.getElementById('input-photo-upload').onchange = (e) => { handleFilesUpload(e.target.files); e.target.value = ''; };
+      document.getElementById('btn-load-demo').onclick = loadDemoFrames;
+
+      document.getElementById('btn-new').onclick = () => {
+        openConfirmModal('Start New Booklet', 'This will reset all photos, text, gradients, and settings back to defaults.', () => {
+          state = createDefaultState();
+          updateViewTabs();
+          renderAll();
+          showToast('Reset to default booklet');
+        });
+      };
+
+      document.getElementById('btn-clear-photos').onclick = () => {
+        openConfirmModal('Clear All Photos', 'This will remove all photos from the tray and pages while keeping your text and settings.', clearAllPhotosOnly);
+      };
+
+      document.getElementById('btn-save-json').onclick = () => {
+        const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(state.cover.title || 'zine').toLowerCase().replace(/\s+/g, '_')}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        showToast('Project saved as JSON');
+      };
+
+      document.getElementById('btn-import-json').onclick = () => document.getElementById('input-json-import').click();
+      document.getElementById('input-json-import').onchange = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            state = Object.assign(createDefaultState(), parsed);
+            updateViewTabs();
+            renderAll();
+            showToast('Imported project JSON');
+          } catch (err) {
+            showToast('Invalid JSON file');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+
+      const exportModal = document.getElementById('modal-export');
+      document.getElementById('btn-export-pdf').onclick = () => {
+        exportModal.classList.remove('hidden');
+        exportModal.classList.add('flex');
+      };
+      const closeExport = () => { exportModal.classList.add('hidden'); exportModal.classList.remove('flex'); };
+      document.getElementById('export-close').onclick = closeExport;
+      document.getElementById('export-cancel').onclick = closeExport;
+      document.querySelectorAll('input[name="export-format"]').forEach(r => {
+        r.onchange = () => {
+          const isSpreads = r.value === 'spreads';
+          document.getElementById('wrap-fold-line').classList.toggle('hidden', !isSpreads);
+          document.getElementById('wrap-fold-line').classList.toggle('flex', isSpreads);
+        };
+      });
+      document.getElementById('export-start').onclick = runPdfExport;
+
+      renderAll();
+    });
+  </script>
+</body>
+</html>
