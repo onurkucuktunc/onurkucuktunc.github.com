@@ -5507,9 +5507,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       state.ui.active = canonical;
       if (state.ui.view === 'single') {
         if (changed) renderStage();
-      } else {
-        syncActiveClasses();
       }
+      syncActiveClasses();
       if (changed) {
         renderSidebar();
         if (options.scroll) requestAnimationFrame(() => scrollUnitIntoView(canonical));
