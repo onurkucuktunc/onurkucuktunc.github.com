@@ -449,7 +449,11 @@
       align-items: center;
       gap: 9px;
       padding: 0 9px;
+      border: 0;
       border-radius: 7px;
+      background: transparent;
+      -webkit-appearance: none;
+      appearance: none;
       color: #d8dde4;
       font-size: 11px;
       font-weight: 500;
@@ -460,7 +464,7 @@
     .menu-item svg { width: 14px; height: 14px; flex: none; opacity: .75; }
     .menu-item:hover:not(:disabled),
     .menu-item:focus-visible { background: #242a32; color: #fff; outline: none; }
-    .menu-item:disabled { opacity: .36; }
+    .menu-item:disabled { opacity: .48; }
     .menu-item.danger { color: var(--accent-2); }
     .menu-item .tb-dirty { margin-left: auto; }
     .menu-item.is-dirty .tb-dirty { display: inline-block; }
