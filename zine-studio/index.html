@@ -1736,7 +1736,11 @@
     .proof-room-view-toggle button {
       height: 30px;
       padding: 0 12px;
+      border: 0;
       border-radius: 7px;
+      background: transparent;
+      -webkit-appearance: none;
+      appearance: none;
       color: #6e6254;
       font-size: 11px;
       font-weight: 600;
@@ -1870,7 +1874,11 @@
     .proof-room-seg button {
       flex: 1;
       height: 30px;
+      border: 0;
       border-radius: 7px;
+      background: transparent;
+      -webkit-appearance: none;
+      appearance: none;
       color: #9098a2;
       font-size: 10.5px;
       font-weight: 600;
@@ -2071,17 +2079,17 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/><rect x="3" y="3" width="18" height="18" rx="3"/></svg>
               <span>New project</span>
             </button>
-            <button type="button" class="menu-item" id="btn-import" role="menuitem" title="Import project JSON">
+            <button type="button" class="menu-item" id="btn-import" role="menuitem" title="Open a saved project file (.json)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
               <span>Import project</span>
             </button>
-            <button type="button" class="menu-item" id="btn-save" role="menuitem" title="Save project JSON with optimized photos">
+            <button type="button" class="menu-item" id="btn-save" role="menuitem" title="Save project file (.json) with resized photos">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 17v3h16v-3"/></svg>
               <span>Save project</span>
               <span class="tb-dirty" id="save-dirty">Unsaved</span>
             </button>
             <div class="menu-sep" role="separator"></div>
-            <button type="button" class="menu-item danger" id="btn-clear-photos" role="menuitem" title="Clear all photos">
+            <button type="button" class="menu-item danger" id="btn-clear-photos" role="menuitem" title="Clear all photos from tray and pages">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
               <span>Clear photos</span>
             </button>
@@ -2090,7 +2098,7 @@
         <button type="button" class="tb-btn icon-only" id="btn-project" title="Settings" aria-label="Settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h9M17 18h3"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="15" cy="18" r="2"/></svg>
         </button>
-        <button type="button" class="tb-btn primary" id="btn-export" title="Export 300 DPI PDF">
+        <button type="button" class="tb-btn primary" id="btn-export" title="Check print readiness and export PDF (300 DPI)">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><path d="M7 14h10v7H7z"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor" stroke="none"/></svg>
           <span class="tb-label">Export PDF</span>
         </button>
@@ -2117,8 +2125,8 @@
             <div class="dock-head">
               <div><span class="dock-title">Photo Tray</span><span class="dock-meta" id="photo-count">0 / 10</span></div>
               <div class="dock-actions">
-                <button type="button" class="dock-link" id="tray-demo" title="Generate demo photos">Demo photos</button>
-                <button type="button" class="dock-link" id="tray-add" title="Add photos from your device">+ Add photos</button>
+                <button type="button" class="dock-link" id="tray-demo" title="Add sample photos to try the layout">Demo photos</button>
+                <button type="button" class="dock-link" id="tray-add" title="Add photos from your device (or paste with Ctrl+V / Cmd+V)">+ Add photos</button>
               </div>
             </div>
             <div class="photo-tray" id="photo-tray" aria-label="Uploaded photographs"></div>
@@ -2983,19 +2991,22 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
   <script>
     /* ======================================================================
        ZINE STUDIO
-       Single-file client-side studio for 8-page half-letter zines.
-       All state lives in one JSON-serialisable object (schema v4).
+       Single-file client-side studio for 8-, 12-, and 16-page half-letter zines.
+       All state lives in one JSON-serialisable object (schema v5).
        ====================================================================== */
     'use strict';
 
     // ---------------------------------------------------------------------
     // Constants
     // ---------------------------------------------------------------------
+    const ALLOWED_PAGE_COUNTS = Object.freeze([8, 12, 16]);
+    const DEFAULT_PAGE_COUNT = 8;
     const MAX_PHOTOS = 10;
-    const SCHEMA_VERSION = 4;
+    const MAX_PHOTOS_LIMIT = 18; // max tray capacity (16-page zine: pageCount + 2)
+    const SCHEMA_VERSION = 5;
     const MIN_ZOOM = 1.0;
     const MAX_ZOOM = 4.0;
-    const PAGE_COUNT = 8;
+    const PAGE_COUNT = DEFAULT_PAGE_COUNT;
     const SAVE_IMAGE_MAX_EDGE = 2048;
     const SAVE_IMAGE_QUALITY = 0.82;
 
@@ -3011,19 +3022,76 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       pagePxW: 1650, pagePxH: 2550, sheetPxW: 3300, sheetPxH: 2550
     });
 
-    const SPREAD_KEYS = ['2-3', '4-5', '6-7'];
-    const INTERIOR_PAGES = [2, 3, 4, 5, 6, 7];
-    const ALL_PAGES = [1, 2, 3, 4, 5, 6, 7, 8];
+    function normalizePageCount(value) {
+      const n = Number(value);
+      return ALLOWED_PAGE_COUNTS.includes(n) ? n : DEFAULT_PAGE_COUNT;
+    }
 
-    // Sheet 1 Front: [8 | 1], Sheet 1 Back: [2 | 7],
-    // Sheet 2 Front: [6 | 3], Sheet 2 Back: [4 | 5].
-    // Flip on short edge for duplex printing.
-    const SHEET_DEFS = [
-      { id: 's1-front', sheet: 1, side: 'front', pages: [8, 1], label: 'Sheet 1 · Front' },
-      { id: 's1-back', sheet: 1, side: 'back', pages: [2, 7], label: 'Sheet 1 · Back' },
-      { id: 's2-front', sheet: 2, side: 'front', pages: [6, 3], label: 'Sheet 2 · Front' },
-      { id: 's2-back', sheet: 2, side: 'back', pages: [4, 5], label: 'Sheet 2 · Back' }
-    ];
+    function currentPageCount(sourceState = (typeof state !== 'undefined' ? state : null)) {
+      return normalizePageCount(sourceState && sourceState.pageCount);
+    }
+
+    function maxPhotosFor(pageCount = currentPageCount()) {
+      return normalizePageCount(pageCount) + 2;
+    }
+
+    function interiorPagesFor(pageCount = currentPageCount()) {
+      const total = normalizePageCount(pageCount);
+      const list = [];
+      for (let page = 2; page <= total - 1; page++) list.push(page);
+      return list;
+    }
+
+    function spreadKeysFor(pageCount = currentPageCount()) {
+      const total = normalizePageCount(pageCount);
+      const keys = [];
+      for (let page = 2; page <= total - 2; page += 2) keys.push(`${page}-${page + 1}`);
+      return keys;
+    }
+
+    function allPagesFor(pageCount = currentPageCount()) {
+      const total = normalizePageCount(pageCount);
+      const list = [];
+      for (let page = 1; page <= total; page++) list.push(page);
+      return list;
+    }
+
+    // Saddle-stitch imposition for any multiple-of-4 booklet (flip on short edge):
+    // Sheet s Front: [N - 2*(s-1) | 1 + 2*(s-1)], Back: [2 + 2*(s-1) | N - 1 - 2*(s-1)]
+    function sheetDefsFor(pageCount = currentPageCount()) {
+      const total = normalizePageCount(pageCount);
+      const sheetCount = total / 4;
+      const defs = [];
+      for (let s = 1; s <= sheetCount; s++) {
+        const offset = 2 * (s - 1);
+        defs.push({
+          id: `s${s}-front`,
+          sheet: s,
+          side: 'front',
+          pages: [total - offset, 1 + offset],
+          label: `Sheet ${s} · Front`
+        });
+        defs.push({
+          id: `s${s}-back`,
+          sheet: s,
+          side: 'back',
+          pages: [2 + offset, total - 1 - offset],
+          label: `Sheet ${s} · Back`
+        });
+      }
+      return defs;
+    }
+
+    function sheetOrderText(pageCount = currentPageCount()) {
+      return sheetDefsFor(pageCount)
+        .map(sheet => `${String(sheet.pages[0]).padStart(2, '0')}│${String(sheet.pages[1]).padStart(2, '0')}`)
+        .join(' · ');
+    }
+
+    const SPREAD_KEYS = spreadKeysFor(DEFAULT_PAGE_COUNT);
+    const INTERIOR_PAGES = interiorPagesFor(DEFAULT_PAGE_COUNT);
+    const ALL_PAGES = allPagesFor(DEFAULT_PAGE_COUNT);
+    const SHEET_DEFS = sheetDefsFor(DEFAULT_PAGE_COUNT);
 
     const FONTS = {
       inter: {
@@ -3174,13 +3242,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
      * Import sanitises every field back into this shape and refuses schemas
      * newer than SCHEMA_VERSION rather than guessing at incompatible data.
      */
-    function createDefaultState() {
+    function createDefaultState(pageCount = DEFAULT_PAGE_COUNT) {
+      const total = normalizePageCount(pageCount);
       const pages = {};
-      INTERIOR_PAGES.forEach(n => { pages[n] = defaultPage(); });
+      interiorPagesFor(total).forEach(n => { pages[n] = defaultPage(); });
       const spreads = {};
-      SPREAD_KEYS.forEach(key => { spreads[key] = defaultSpread(); });
+      spreadKeysFor(total).forEach(key => { spreads[key] = defaultSpread(); });
       return {
         version: SCHEMA_VERSION,
+        pageCount: total,
         photos: [],
         backdrop: { ...DEFAULT_BACKDROP },
         cover: { ...DEFAULT_COVER },
@@ -3415,11 +3485,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     // ---------------------------------------------------------------------
     // Canvas geometry: units, pages, spreads, and the shared cover rect
     // ---------------------------------------------------------------------
-    function spreadKeyForPage(page) {
-      if (page === 2 || page === 3) return '2-3';
-      if (page === 4 || page === 5) return '4-5';
-      if (page === 6 || page === 7) return '6-7';
-      return null;
+    function spreadKeyForPage(page, sourceState = state) {
+      const total = currentPageCount(sourceState);
+      if (!Number.isInteger(page) || page < 2 || page > total - 1) return null;
+      const left = page % 2 === 0 ? page : page - 1;
+      return `${left}-${left + 1}`;
     }
 
     function spreadPages(spreadKey) {
@@ -3428,9 +3498,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
 
     function unitKeyForPage(page, sourceState = state) {
+      const total = currentPageCount(sourceState);
       if (page === 1) return 'cover';
-      if (page === 8) return 'back';
-      const spreadKey = spreadKeyForPage(page);
+      if (page === total) return 'back';
+      const spreadKey = spreadKeyForPage(page, sourceState);
       if (spreadKey && sourceState.spreads[spreadKey] && sourceState.spreads[spreadKey].merged) {
         return `spread-${spreadKey}`;
       }
@@ -3439,12 +3510,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
     function canonicalUnitKey(key, sourceState = state) {
       if (key === 'cover' || key === 'back') return key;
-      const pageMatch = /^page([2-7])$/.exec(String(key));
-      if (pageMatch) return unitKeyForPage(Number(pageMatch[1]), sourceState);
-      const spreadMatch = /^spread-(\d-\d)$/.exec(String(key));
+      const total = currentPageCount(sourceState);
+      const validSpreads = spreadKeysFor(total);
+      const pageMatch = /^page(\d+)$/.exec(String(key));
+      if (pageMatch) {
+        const page = Number(pageMatch[1]);
+        if (page >= 2 && page <= total - 1) return unitKeyForPage(page, sourceState);
+        return 'cover';
+      }
+      const spreadMatch = /^spread-(\d+-\d+)$/.exec(String(key));
       if (spreadMatch) {
         const spreadKey = spreadMatch[1];
-        if (SPREAD_KEYS.includes(spreadKey)) {
+        if (validSpreads.includes(spreadKey) && sourceState.spreads[spreadKey]) {
           return sourceState.spreads[spreadKey].merged ? `spread-${spreadKey}` : `page${spreadPages(spreadKey)[0]}`;
         }
       }
@@ -3452,19 +3529,20 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
 
     function unitFor(key, sourceState = state) {
+      const total = currentPageCount(sourceState);
       const canonical = canonicalUnitKey(key, sourceState);
       if (canonical === 'cover') {
         return { key: 'cover', type: 'cover', page: 1, pages: [1], cfg: sourceState.cover };
       }
       if (canonical === 'back') {
-        return { key: 'back', type: 'back', page: 8, pages: [8], cfg: sourceState.back };
+        return { key: 'back', type: 'back', page: total, pages: [total], cfg: sourceState.back };
       }
-      const pageMatch = /^page([2-7])$/.exec(canonical);
+      const pageMatch = /^page(\d+)$/.exec(canonical);
       if (pageMatch) {
         const page = Number(pageMatch[1]);
         return { key: canonical, type: 'page', page, pages: [page], cfg: sourceState.pages[page] };
       }
-      const spreadMatch = /^spread-(\d-\d)$/.exec(canonical);
+      const spreadMatch = /^spread-(\d+-\d+)$/.exec(canonical);
       if (spreadMatch) {
         const spreadKey = spreadMatch[1];
         return {
@@ -4558,8 +4636,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       }
       if (opts.includeTrimMarks) {
         drawTrimMarks(ctx, width, height, [
-          { x: 0, y: 0, w: halfW, h: height },
-          { x: halfW, y: 0, w: halfW, h: height }
+          { x: 0, y: 0, w: width, h: height }
         ]);
       }
       return canvas;
@@ -4574,7 +4651,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         { stroke: 'rgba(255, 255, 255, .45)', width: 0.8 }
       ];
       rects.forEach(rect => {
-        const scale = rect.w / PRINT.pagePxW;
+        const scale = rect.h / PRINT.pagePxH;
         const len = lineLen * scale;
         const off = inset * scale;
         passes.forEach(pass => {
@@ -4611,18 +4688,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         return {
           eyebrow: 'Page 01',
           title: 'Front Cover',
-          sub: `Procedural grain gradient · ${pageDims} · 300 DPI`,
+          sub: `Grain gradient · ${pageDims} · 300 DPI`,
           short: 'Front Cover',
           badge: '01'
         };
       }
       if (unit.type === 'back') {
+        const last = pad2(currentPageCount());
         return {
-          eyebrow: 'Page 08',
+          eyebrow: `Page ${last}`,
           title: 'Back Cover',
-          sub: `Shared gradient · Back matter · ${pageDims} · 300 DPI`,
+          sub: `Shared gradient · Back cover text · ${pageDims} · 300 DPI`,
           short: 'Back Cover',
-          badge: '08'
+          badge: last
         };
       }
       if (unit.type === 'spread') {
@@ -4695,8 +4773,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       dom.btnSave.classList.toggle('is-dirty', isDirty && !isSavingProject);
       if (dom.tbUnsaved) dom.tbUnsaved.hidden = !(isDirty && !isSavingProject);
       dom.btnSave.title = isSavingProject
-        ? 'Optimizing photos for project file…'
-        : (isDirty ? 'Save project JSON — unsaved changes' : 'Save project JSON (photos optimized)');
+        ? 'Saving project file…'
+        : (isDirty ? 'Save project file (.json) — unsaved changes' : 'Save project file (.json) with resized photos');
       dom.btnSave.setAttribute('aria-label', isSavingProject
         ? 'Saving project'
         : (isDirty ? 'Save project, unsaved changes' : 'Save project'));
@@ -4737,7 +4815,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
 
     function updateChrome() {
-      const full = state.photos.length >= MAX_PHOTOS;
+      const cap = maxPhotosFor();
+      const full = state.photos.length >= cap;
       const busy = isAddingPhotos || isSavingProject;
       const empty = state.photos.length === 0;
       dom.btnClear.disabled = state.photos.length === 0 || busy;
@@ -4746,16 +4825,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       dom.btnSave.disabled = busy;
       dom.btnExport.disabled = busy;
       dom.btnExport.classList.toggle('primary', !empty);
-      dom.btnClear.title = state.photos.length === 0 ? 'No photos to clear' : 'Clear all photos';
+      dom.btnClear.title = state.photos.length === 0 ? 'No photos to clear' : 'Clear all photos from tray and pages';
       syncDirtyChrome();
       dom.trayAdd.disabled = full || busy;
       dom.trayDemo.disabled = full || busy;
       dom.trayAdd.classList.toggle('is-hidden', empty);
       dom.trayDemo.classList.toggle('is-hidden', empty);
-      dom.trayAdd.title = full ? 'Photo tray is full (10 photos)' : 'Add photos from your device';
-      dom.trayDemo.title = full ? 'Photo tray is full (10 photos)' : 'Generate demo photos';
+      dom.trayAdd.title = full ? `Photo tray is full (${cap} photos for ${currentPageCount()}-page zine)` : 'Add photos from your device (or paste with Ctrl+V / Cmd+V)';
+      dom.trayDemo.title = full ? `Photo tray is full (${cap} photos for ${currentPageCount()}-page zine)` : 'Add sample photos to try the layout';
       dom.trayAdd.textContent = isAddingPhotos ? 'Adding…' : '+ Add photos';
-      dom.photoCount.textContent = `${state.photos.length} / ${MAX_PHOTOS}`;
+      dom.photoCount.textContent = `${state.photos.length} / ${cap}`;
     }
 
     function syncActiveClasses() {
@@ -4882,8 +4961,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       dom.stageInner.innerHTML = '';
 
       if (view === 'imposition') {
-        dom.stageInner.insertAdjacentHTML('beforeend', stageHeadingHtml('Print', 'Sheets', '2 US Letter sheets · 4 landscape sides · flip on short edge'));
-        SHEET_DEFS.forEach(sheet => {
+        const sheets = sheetDefsFor();
+        dom.stageInner.insertAdjacentHTML('beforeend', stageHeadingHtml('Print', 'Sheets', `${sheets.length / 2} US Letter sheets · ${sheets.length} landscape sides · flip on short edge`));
+        sheets.forEach(sheet => {
           const row = document.createElement('section');
           row.className = 'imposition-row';
           row.dataset.sheetRow = sheet.id;
@@ -4919,15 +4999,16 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           dom.stageInner.appendChild(row);
         });
       } else if (view === 'spread') {
+        const total = currentPageCount();
         dom.stageInner.insertAdjacentHTML('beforeend', stageHeadingHtml('Spread view', 'Facing pages', 'Reading order · covers at each end'));
         dom.stageInner.appendChild(createSpreadRow({
           title: 'Front Cover', index: '01', spreadKey: 'cover', className: 'cover-row',
           meta: 'Page 01', chip: 'Cover', chipClass: '', units: ['cover']
         }));
-        SPREAD_KEYS.forEach(spreadKey => {
+        spreadKeysFor(total).forEach(spreadKey => {
           const spread = state.spreads[spreadKey];
           const [left, right] = spreadPages(spreadKey);
-          if (spread.merged) {
+          if (spread && spread.merged) {
             dom.stageInner.appendChild(createSpreadRow({
               title: 'Spread', index: `${pad2(left)} — ${pad2(right)}`, spreadKey,
               chip: 'Merged', chipClass: 'accent', meta: '11 × 8.5 in',
@@ -4942,8 +5023,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           }
         });
         dom.stageInner.appendChild(createSpreadRow({
-          title: 'Back Cover', index: '08', spreadKey: 'back', className: 'back-row',
-          meta: 'Page 08', chip: 'Cover', chipClass: '', units: ['back']
+          title: 'Back Cover', index: pad2(total), spreadKey: 'back', className: 'back-row',
+          meta: `Page ${pad2(total)}`, chip: 'Cover', chipClass: '', units: ['back']
         }));
       } else {
         const unit = activeUnit();
@@ -4989,7 +5070,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     function refreshGraphicsSoft() {
       if (state.ui.view === 'imposition') {
         dom.stageInner.querySelectorAll('canvas.sheet-canvas[data-sheet]').forEach(canvas => {
-          const sheet = SHEET_DEFS.find(item => item.id === canvas.dataset.sheet);
+          const sheet = sheetDefsFor().find(item => item.id === canvas.dataset.sheet);
           if (sheet) renderSheetToCanvas(canvas, sheet, PREVIEW_SPREAD.w, PREVIEW_SPREAD.h, { preview: true, foldGuide: true });
         });
       } else {
@@ -5021,9 +5102,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     // ---------------------------------------------------------------------
     function pageStripUnits() {
       const units = ['cover'];
-      SPREAD_KEYS.forEach(spreadKey => {
+      spreadKeysFor().forEach(spreadKey => {
         const [left, right] = spreadPages(spreadKey);
-        if (state.spreads[spreadKey].merged) units.push(`spread-${spreadKey}`);
+        if (state.spreads[spreadKey] && state.spreads[spreadKey].merged) units.push(`spread-${spreadKey}`);
         else units.push(`page${left}`, `page${right}`);
       });
       units.push('back');
@@ -5091,10 +5172,12 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         });
       });
       const lowRes = placements.filter(item => item.ppi !== null && item.ppi < PRINT.dpi);
+      const total = currentPageCount();
+      const sheets = sheetDefsFor(total);
       return {
-        pages: PAGE_COUNT,
-        sheets: SHEET_DEFS.length / 2,
-        sides: SHEET_DEFS.length,
+        pages: total,
+        sheets: sheets.length / 2,
+        sides: sheets.length,
         targetPpi: PRINT.dpi,
         missing,
         placements,
@@ -5134,7 +5217,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         dom.pageStrip.appendChild(button);
       });
       dom.pageStrip.scrollLeft = previousScroll;
-      dom.pagesMeta.textContent = '8-page zine · 2 sheets';
+      const total = currentPageCount();
+      dom.pagesMeta.textContent = `${total}-page zine · ${total / 4} sheets`;
       requestAnimationFrame(revealActiveThumb);
     }
 
@@ -5148,7 +5232,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         const empty = document.createElement('div');
         empty.className = 'tray-empty';
         empty.innerHTML = `
-          <span class="tray-empty-copy">No photos yet.</span>
+          <span class="tray-empty-copy" title="Drop image files here or press Ctrl+V (Cmd+V on Mac) to paste">No photos yet — drop or paste images.</span>
           <span class="tray-empty-actions">
             <button type="button" class="btn primary" data-empty-add>Add photos</button>
             <button type="button" class="btn" data-empty-demo>Demo</button>
@@ -5341,7 +5425,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     function backgroundSectionHtml(title = 'Background') {
       return `
         <section class="side-section" data-collapse-key="background">
-          <div class="section-head"><h2>${escapeHtml(title)}</h2>${infoButtonHtml('This procedural background is shared by the front and back covers across every view and at 300 DPI in the PDF.')}</div>
+          <div class="section-head"><h2>${escapeHtml(title)}</h2>${infoButtonHtml('Shared by the front and back covers in every view and exported at 300 DPI (dots per inch) for sharp printing.')}</div>
           ${backgroundControlsHtml()}
         </section>`;
     }
@@ -5401,13 +5485,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       const back = state.back;
       return `
         <section class="side-section" data-collapse-key="back-copy">
-          <div class="section-head"><h2>Back matter</h2>${infoButtonHtml('Optional. Back cover copy is empty by default. It shares the front cover’s background, typeface, and layout. Use the copy visibility switches below to hide these overlays, and the metadata switches to show camera/location details.')}</div>
+          <div class="section-head"><h2>Back cover text</h2>${infoButtonHtml('Optional. Back cover text is empty by default and shares the front cover’s background, typeface, and layout. Use the visibility switches below to hide it.')}</div>
           <div class="field">
             <label class="field-label" for="back-edition">Edition</label>
             <input id="back-edition" class="text-input" type="text" maxlength="80" value="${escapeHtml(back.edition)}" data-bind="back.edition" placeholder="e.g. Edition of 50" autocomplete="off">
           </div>
           <div class="field">
-            <label class="field-label" for="back-colophon">Colophon</label>
+            <div class="section-head" style="margin:0"><label class="field-label" for="back-colophon" style="margin:0">Colophon</label>${infoButtonHtml('A colophon is a short note about how, when, or where this zine was made.')}</div>
             <textarea id="back-colophon" class="textarea" maxlength="1200" data-bind="back.colophon" placeholder="A short note about the making of this zine…">${escapeHtml(back.colophon)}</textarea>
           </div>
         </section>`;
@@ -5422,10 +5506,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         </label>`;
       return `
         <section class="side-section" data-collapse-key="back-overlays">
-          <div class="section-head"><h2>Back cover copy overlays</h2>${infoButtonHtml('Turn these off to use the back cover as a plain photo page. Camera metadata and location stay independent and are controlled in Photo metadata.')}</div>
+          <div class="section-head"><h2>Back cover text overlays</h2>${infoButtonHtml('Turn these off to use the back cover as a plain photo page. Camera details and location stay independent under Photo metadata.')}</div>
           <label class="switch">
             <input type="checkbox" data-bind="back.copyVisible" ${back.copyVisible !== false ? 'checked' : ''}>
-            <span>Show back cover copy</span>
+            <span>Show back cover text</span>
           </label>
           <div class="check-grid">
             ${row('Edition', 'back.showEdition', back.showEdition !== false)}
@@ -5435,11 +5519,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
 
     function impositionSidebarHtml() {
+      const sheets = sheetDefsFor();
+      const count = sheets.length / 2;
+      const word = count === 2 ? 'Two' : count === 3 ? 'Three' : count === 4 ? 'Four' : String(count);
       return `
         <section class="side-section" data-collapse-key="imposition">
-          <div class="section-head"><h2>Print sheets</h2>${infoButtonHtml('Two US Letter sheets printed double-sided. Flip on the short edge when feeding the second side.')}</div>
+          <div class="section-head"><h2>Print sheets</h2>${infoButtonHtml(`${word} US Letter sheets printed double-sided. Flip on the short edge when feeding the second side.`)}</div>
           <div class="imposition-card">
-            ${SHEET_DEFS.map(sheet => `
+            ${sheets.map(sheet => `
               <div class="sheet-map-row">
                 <span>${escapeHtml(sheet.label)}</span>
                 <span class="sheet-pair">${pad2(sheet.pages[0])} | ${pad2(sheet.pages[1])}</span>
@@ -5571,7 +5658,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       if (!photo) {
         return `
           <section class="side-section" data-collapse-key="metadata">
-            <div class="section-head"><h2>Photo metadata</h2>${infoButtonHtml('Camera metadata comes from the photo’s EXIF. Location appears after it in lighter gray.')}</div>
+            <div class="section-head"><h2>Photo metadata</h2>${infoButtonHtml('Camera details come from EXIF data saved inside the photo file (camera, lens, shutter speed). Location appears after it in lighter gray.')}</div>
             <div class="meta-empty">Place a photo to inspect its camera, exposure settings and GPS metadata.</div>
           </section>`;
       }
@@ -5591,7 +5678,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       const targetLabel = unit.type === 'cover' || unit.type === 'back' ? 'Show on cover' : 'Show in footer';
       return `
         <section class="side-section" data-collapse-key="metadata">
-          <div class="section-head"><h2>Photo metadata</h2>${infoButtonHtml('Camera metadata comes from the photo’s EXIF. Location appears after it in lighter gray.')}</div>
+          <div class="section-head"><h2>Photo metadata</h2>${infoButtonHtml('Camera details come from EXIF data saved inside the photo file (camera, lens, shutter speed). Location appears after it in lighter gray.')}</div>
           ${dataHtml}
           ${status !== 'loading' ? locationBlockHtml(photo) : ''}
           <div class="field" style="margin-top:12px">
@@ -5645,7 +5732,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       const photo = unitPhoto(unit);
       const compactText = value => String(value || '').trim().replace(/\s+/g, ' ');
 
-      if (key === 'imposition') return '2 sheets · 4 sides';
+      if (key === 'imposition') {
+        const sheets = currentPageCount() / 4;
+        return `${sheets} sheets · ${sheets * 2} sides`;
+      }
       if (key === 'cover-copy') {
         if (state.cover.copyVisible === false) return 'Copy hidden';
         const parts = [state.cover.title, state.cover.subtitle, state.cover.date, state.cover.social].map(compactText).filter(Boolean);
@@ -5822,10 +5912,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           dom.stage.scrollTo({ top: Math.max(0, dom.stage.scrollTop + rowRect.top - stageRect.top - 14), behavior: 'smooth' });
         }
       } else if (state.ui.view === 'imposition') {
-        const page = unitKey === 'cover' ? 1 : (unitKey === 'back' ? 8 : (
+        const page = unitKey === 'cover' ? 1 : (unitKey === 'back' ? currentPageCount() : (
           unitKey.startsWith('spread-') ? spreadPages(unitKey.slice(7))[0] : Number(String(unitKey).replace('page', ''))
         ));
-        const sheet = SHEET_DEFS.find(item => item.pages.includes(page));
+        const sheet = sheetDefsFor().find(item => item.pages.includes(page));
         if (sheet) {
           const row = dom.stageInner.querySelector(`.imposition-row[data-sheet-row="${sheet.id}"]`);
           if (row) {
@@ -6274,14 +6364,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     function handlePhotoTrayClick(event) {
       const emptyAdd = event.target.closest('[data-empty-add]');
       if (emptyAdd) {
-        if (isAddingPhotos || state.photos.length >= MAX_PHOTOS) return;
+        if (isAddingPhotos || state.photos.length >= maxPhotosFor()) return;
         dom.photoInput.value = '';
         dom.photoInput.click();
         return;
       }
       const emptyDemo = event.target.closest('[data-empty-demo]');
       if (emptyDemo) {
-        if (isAddingPhotos || state.photos.length >= MAX_PHOTOS) return;
+        if (isAddingPhotos || state.photos.length >= maxPhotosFor()) return;
         addDemoFrames();
         return;
       }
@@ -6337,8 +6427,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       return [
         state.cover,
         state.back,
-        ...INTERIOR_PAGES.map(page => state.pages[page]),
-        ...SPREAD_KEYS.map(key => state.spreads[key])
+        ...interiorPagesFor().map(page => state.pages[page]).filter(Boolean),
+        ...spreadKeysFor().map(key => state.spreads[key]).filter(Boolean)
       ];
     }
 
@@ -6376,6 +6466,71 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       renderStage();
       markClean();
       showToast('New project started.');
+    }
+
+    async function setBookletPageCount(nextValue, options = {}) {
+      const nextCount = normalizePageCount(nextValue);
+      const prevCount = currentPageCount();
+      if (nextCount === prevCount) return false;
+      const nextSheets = nextCount / 4;
+      const nextCap = maxPhotosFor(nextCount);
+
+      if (nextCount > prevCount) {
+        state.pageCount = nextCount;
+        interiorPagesFor(nextCount).forEach(page => {
+          if (!state.pages[page]) state.pages[page] = defaultPage();
+        });
+        spreadKeysFor(nextCount).forEach(key => {
+          if (!state.spreads[key]) state.spreads[key] = defaultSpread();
+        });
+        renderSidebar();
+        renderPhotoTray();
+        renderPageStrip();
+        renderStageKeepingScroll();
+        markDirty();
+        showToast(`Booklet updated to ${nextCount} pages (${nextSheets} sheets). Tray holds up to ${nextCap} photos.`);
+        return true;
+      }
+
+      const trailingPages = interiorPagesFor(prevCount).filter(page => page >= nextCount);
+      const trailingSpreads = spreadKeysFor(prevCount).filter(key => spreadPages(key)[1] >= nextCount);
+      const hasTrailingContent = trailingPages.some(page => {
+        const cfg = state.pages[page];
+        return cfg && (cfg.photoId || String(cfg.caption || '').trim() || cfg.metaCamera || cfg.metaLocation);
+      }) || trailingSpreads.some(key => {
+        const sp = state.spreads[key];
+        return sp && (sp.merged || sp.photoId || String(sp.caption || '').trim() || sp.metaCamera || sp.metaLocation);
+      });
+      const firstDropped = trailingPages[0];
+      const lastDropped = trailingPages[trailingPages.length - 1];
+      const rangeLabel = `Pages ${pad2(firstDropped)}–${pad2(lastDropped)}`;
+      const overCapNote = state.photos.length > nextCap
+        ? ` Your tray currently has ${state.photos.length} photos; all of them stay in the tray, and adding new ones pauses until you remove down below ${nextCap}.`
+        : ' All photos stay in the tray.';
+
+      if (!options.skipConfirm) {
+        const confirmed = await confirmDialog({
+          title: `Shrink booklet to ${nextCount} pages?`,
+          kicker: 'Page count',
+          message: `${rangeLabel}${hasTrailingContent ? ' (including their photos, captions, or merged spreads)' : ''} will be removed.${overCapNote} Your back cover becomes page ${pad2(nextCount)}.`,
+          confirmText: `Use ${nextCount} pages`,
+          cancelText: 'Keep ' + prevCount + ' pages',
+          danger: hasTrailingContent
+        });
+        if (!confirmed) return false;
+      }
+
+      trailingPages.forEach(page => { delete state.pages[page]; });
+      trailingSpreads.forEach(key => { delete state.spreads[key]; });
+      state.pageCount = nextCount;
+      state.ui.active = canonicalUnitKey(state.ui.active);
+      renderSidebar();
+      renderPhotoTray();
+      renderPageStrip();
+      renderStageKeepingScroll();
+      markDirty();
+      showToast(`Booklet updated to ${nextCount} pages (${nextSheets} sheets). Photos remain in the tray.`);
+      return true;
     }
 
     // ---------------------------------------------------------------------
@@ -6497,29 +6652,36 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       const bodyHtml = `
         <div class="settings-section">
           <h3>Automatic metadata</h3>
-          ${check('autoExif', 'Auto-insert EXIF on placement', s.autoExif)}
-          ${check('autoLocation', 'Auto-insert location on placement', s.autoLocation)}
-          <p class="field-help">New photos turn on the matching metadata text when their EXIF or GPS data is available. Page and cover switches still control what prints.</p>
+          ${check('autoExif', 'Add camera details automatically', s.autoExif)}
+          ${check('autoLocation', 'Add place name automatically', s.autoLocation)}
+          <p class="field-help">Turns on camera details (EXIF) and location (GPS) automatically when new photos include them. Page and cover switches still control what prints.</p>
         </div>
         <div class="settings-section">
           <h3>Booklet</h3>
-          ${check('showPageNumbers', 'Show page numbers in footers', s.showPageNumbers !== false)}
+          <div class="field">
+            <span class="field-label">Page count</span>
+            <div class="segmented" role="group" aria-label="Booklet page count">
+              ${ALLOWED_PAGE_COUNTS.map(count => `<button type="button" data-page-count="${count}" class="${currentPageCount() === count ? 'active' : ''}" aria-pressed="${currentPageCount() === count ? 'true' : 'false'}">${count} pages</button>`).join('')}
+            </div>
+            <p class="field-help" data-page-count-help>${currentPageCount() / 4} US Letter sheets · Photo tray holds up to ${maxPhotosFor()} photos.</p>
+          </div>
+          ${check('showPageNumbers', 'Show page numbers', s.showPageNumbers !== false)}
           <p class="field-help">Off removes page numbers from interior pages and PDF exports.</p>
         </div>
         <div class="settings-section">
           <h3>Editing aids</h3>
-          ${check('guides', 'Rule-of-thirds guides while dragging', s.guides !== false)}
+          ${check('guides', 'Show rule-of-thirds grid while dragging', s.guides !== false)}
         </div>
         <div class="settings-section">
           <h3>Privacy</h3>
           ${check('locationLookupConsent', 'Look up place names online', s.locationLookupConsent === true)}
-          <p class="field-help">Sends photo GPS coordinates to OpenStreetMap to find neighborhood and city names. It stays off until you allow it, and you can turn it off here at any time.</p>
-          ${check('stripLocationOnSave', 'Remove location data when saving', s.stripLocationOnSave === true)}
-          <p class="field-help">Saved project files leave out GPS coordinates and place names. This working project keeps them.</p>
+          <p class="field-help">Sends photo location coordinates (GPS) to OpenStreetMap to find neighborhood and city names. It stays off until you allow it, and you can turn it off here at any time.</p>
+          ${check('stripLocationOnSave', 'Leave out location data when saving', s.stripLocationOnSave === true)}
+          <p class="field-help">Saved project files leave out location coordinates and place names. This working project keeps them.</p>
         </div>
         <div class="settings-section">
           <h3>Saving</h3>
-          <p class="field-help">Saved project files resize photos to 2048 px and are optimized copies. Keep your originals if you need full resolution.</p>
+          <p class="field-help">Saved project files resize photos to 2048 px to keep file size small. Keep your originals if you need full resolution.</p>
         </div>`;
       return openModal({
         title: 'Project settings',
@@ -6528,6 +6690,23 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         bodyHtml,
         footerHtml: '<button type="button" class="btn primary-action" data-modal-done>Done</button>',
         onMount: (overlay, close) => {
+          const syncPageCountUi = () => {
+            const count = currentPageCount();
+            overlay.querySelectorAll('[data-page-count]').forEach(btn => {
+              const active = Number(btn.dataset.pageCount) === count;
+              btn.classList.toggle('active', active);
+              btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            const help = overlay.querySelector('[data-page-count-help]');
+            if (help) help.textContent = `${count / 4} US Letter sheets · Photo tray holds up to ${maxPhotosFor(count)} photos.`;
+          };
+          overlay.addEventListener('click', async event => {
+            const btn = event.target.closest('[data-page-count]');
+            if (!btn) return;
+            const nextCount = Number(btn.dataset.pageCount);
+            await setBookletPageCount(nextCount);
+            syncPageCountUi();
+          });
           overlay.addEventListener('change', event => {
             const input = event.target.closest('[data-setting]');
             if (!input) return;
@@ -6985,6 +7164,130 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       return /\.(jpe?g|png|webp|gif|avif|heic|heif|bmp|tiff?)$/i.test(file.name || '');
     }
 
+    function isEditableElement(target) {
+      if (!target || typeof target.closest !== 'function') return false;
+      if (target.isContentEditable) return true;
+      return Boolean(target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
+    }
+
+    function hasOpenModal() {
+      return Boolean(dom.modalRoot && dom.modalRoot.querySelector('.modal-backdrop'));
+    }
+
+    function extensionForImageMime(mime) {
+      const normalized = String(mime || '').toLowerCase().split(';')[0].trim();
+      const map = {
+        'image/jpeg': 'jpg',
+        'image/jpg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'image/gif': 'gif',
+        'image/avif': 'avif',
+        'image/heic': 'heic',
+        'image/heif': 'heif',
+        'image/bmp': 'bmp',
+        'image/tiff': 'tif'
+      };
+      return map[normalized] || 'png';
+    }
+
+    function normalizePastedImageFile(file, index = 0, total = 1, now = new Date()) {
+      if (!file) return file;
+      const rawName = String(file.name || '').trim();
+      const isGeneric = !rawName || /^(image|blob|untitled|clipboard)(\.[a-z0-9]+)?$/i.test(rawName);
+      if (!isGeneric) return file;
+      const extMatch = rawName.match(/\.([a-z0-9]+)$/i);
+      const ext = extMatch ? extMatch[1].toLowerCase() : extensionForImageMime(file.type);
+      const p2 = n => String(n).padStart(2, '0');
+      const stamp = `${now.getFullYear()}-${p2(now.getMonth() + 1)}-${p2(now.getDate())} ${p2(now.getHours())}-${p2(now.getMinutes())}-${p2(now.getSeconds())}`;
+      const suffix = total > 1 ? ` (${index + 1})` : '';
+      const cleanName = `Pasted photo ${stamp}${suffix}.${ext}`;
+      if (typeof File === 'function') {
+        return new File([file], cleanName, {
+          type: file.type || `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+          lastModified: file.lastModified || now.getTime()
+        });
+      }
+      return file;
+    }
+
+    function extractClipboardImageFiles(clipboardData) {
+      if (!clipboardData) return { images: [], sawNonImageFile: false };
+      const images = [];
+      const seen = new Set();
+      let sawNonImageFile = false;
+      const pushFile = file => {
+        if (!file || seen.has(file)) return;
+        seen.add(file);
+        if (looksLikeImageFile(file)) images.push(file);
+        else sawNonImageFile = true;
+      };
+      if (clipboardData.items && clipboardData.items.length) {
+        Array.from(clipboardData.items).forEach(item => {
+          if (item && item.kind === 'file') {
+            const file = typeof item.getAsFile === 'function' ? item.getAsFile() : null;
+            pushFile(file);
+          }
+        });
+      }
+      if (!images.length && clipboardData.files && clipboardData.files.length) {
+        Array.from(clipboardData.files).forEach(pushFile);
+      }
+      return { images, sawNonImageFile };
+    }
+
+    function handleClipboardPaste(event) {
+      if (!event || !event.clipboardData) return;
+      if (isEditableElement(event.target) || hasOpenModal()) return;
+      const { images, sawNonImageFile } = extractClipboardImageFiles(event.clipboardData);
+      if (!images.length) {
+        if (sawNonImageFile) {
+          event.preventDefault();
+          showToast('Only image files can be pasted into the photo tray.');
+        }
+        return;
+      }
+      event.preventDefault();
+      const now = new Date();
+      const named = images.map((file, idx) => normalizePastedImageFile(file, idx, images.length, now));
+      handlePhotoFiles(named);
+    }
+
+    async function readPhotosFromClipboard() {
+      if (!navigator.clipboard || typeof navigator.clipboard.read !== 'function') {
+        showToast('Clipboard access is not available here. Press Ctrl+V (or Cmd+V on Mac) to paste an image.');
+        return { ok: false, reason: 'unsupported' };
+      }
+      try {
+        const items = await navigator.clipboard.read();
+        const rawFiles = [];
+        for (const item of items) {
+          const imageType = (item.types || []).find(type => type.startsWith('image/'));
+          if (!imageType) continue;
+          const blob = await item.getType(imageType);
+          const ext = extensionForImageMime(imageType);
+          const file = new File([blob], `image.${ext}`, { type: imageType, lastModified: Date.now() });
+          rawFiles.push(file);
+        }
+        if (!rawFiles.length) {
+          showToast('Copy an image first, then paste it into the photo tray.');
+          return { ok: false, reason: 'empty' };
+        }
+        const now = new Date();
+        const named = rawFiles.map((file, idx) => normalizePastedImageFile(file, idx, rawFiles.length, now));
+        await handlePhotoFiles(named);
+        return { ok: true, count: named.length };
+      } catch (error) {
+        const name = error && error.name;
+        if (name === 'NotAllowedError' || name === 'SecurityError') {
+          showToast('Clipboard permission was blocked. Press Ctrl+V (or Cmd+V on Mac) to paste an image directly.');
+          return { ok: false, reason: 'permission' };
+        }
+        showToast('Could not read the clipboard. Press Ctrl+V (or Cmd+V on Mac) to paste an image.');
+        return { ok: false, reason: 'error' };
+      }
+    }
+
     async function enrichPhotoExif(photo, file) {
       const parsed = await parseExifFile(file);
       const current = photoById(photo.id);
@@ -7004,18 +7307,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       if (isAddingPhotos) return;
       const files = Array.from(fileList || []).filter(looksLikeImageFile);
       if (!files.length) {
-        showToast('Choose photos to add to the tray.');
+        showToast('Choose image files to add to the tray.');
         return;
       }
-      const remaining = MAX_PHOTOS - state.photos.length;
+      const cap = maxPhotosFor();
+      const remaining = cap - state.photos.length;
       if (remaining <= 0) {
-        showToast(`The photo tray holds up to ${MAX_PHOTOS} photos.`);
+        showToast(`The photo tray holds up to ${cap} photos for a ${currentPageCount()}-page zine.`);
         updateChrome();
         return;
       }
       const accepted = files.slice(0, remaining);
       if (files.length > accepted.length) {
-        showToast(`The tray holds ${MAX_PHOTOS} photos — adding ${accepted.length} of ${files.length}.`);
+        showToast(`The tray holds ${cap} photos — adding ${accepted.length} of ${files.length}.`);
       }
       isAddingPhotos = true;
       updateChrome();
@@ -7052,9 +7356,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       if (added > 0) {
         markDirty();
         requestAnimationFrame(() => { dom.photoTray.scrollLeft = dom.photoTray.scrollWidth; });
-        showToast(`${added} photo${added === 1 ? '' : 's'} added to the tray${failed ? ` · ${failed} could not be read` : ''}.`);
+        showToast(`${added} photo${added === 1 ? '' : 's'} added to the tray${failed ? ` · ${failed} could not be opened` : ''}.`);
       } else {
-        showToast('None of the selected photos could be read.');
+        showToast('None of the selected images could be opened.');
       }
     }
 
@@ -7531,9 +7835,10 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
     async function addDemoFrames() {
       if (isAddingPhotos) return;
-      const remaining = MAX_PHOTOS - state.photos.length;
+      const cap = maxPhotosFor();
+      const remaining = cap - state.photos.length;
       if (remaining <= 0) {
-        showToast(`The photo tray holds up to ${MAX_PHOTOS} photos.`);
+        showToast(`The photo tray holds up to ${cap} photos for a ${currentPageCount()}-page zine.`);
         updateChrome();
         return;
       }
@@ -7626,12 +7931,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
     }
 
     function sanitizeState(input) {
-      const draft = createDefaultState();
+      const requestedPageCount = input && typeof input === 'object' ? normalizePageCount(input.pageCount) : DEFAULT_PAGE_COUNT;
+      const draft = createDefaultState(requestedPageCount);
       if (!input || typeof input !== 'object') return draft;
 
       const validPhotoIds = new Set();
       const usedIds = new Set();
-      const rawPhotos = Array.isArray(input.photos) ? input.photos.slice(0, MAX_PHOTOS) : [];
+      const rawPhotos = Array.isArray(input.photos) ? input.photos.slice(0, MAX_PHOTOS_LIMIT) : [];
       rawPhotos.forEach(raw => {
         if (!raw || typeof raw !== 'object') return;
         const src = typeof raw.src === 'string' ? raw.src : '';
@@ -7704,7 +8010,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       };
 
       const rawPages = input.pages && typeof input.pages === 'object' ? input.pages : {};
-      INTERIOR_PAGES.forEach(page => {
+      interiorPagesFor(draft.pageCount).forEach(page => {
         const raw = rawPages[page] || rawPages[String(page)] || {};
         draft.pages[page] = {
           photoId: validPhotoId(raw.photoId),
@@ -7723,7 +8029,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       });
 
       const rawSpreads = input.spreads && typeof input.spreads === 'object' ? input.spreads : {};
-      SPREAD_KEYS.forEach(spreadKey => {
+      spreadKeysFor(draft.pageCount).forEach(spreadKey => {
         const raw = rawSpreads[spreadKey] && typeof rawSpreads[spreadKey] === 'object' ? rawSpreads[spreadKey] : {};
         const merged = raw.merged === true;
         draft.spreads[spreadKey] = {
@@ -7884,7 +8190,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
         const filename = `${slugify(state.cover.title || 'zine')}-zine-${datePart}.json`;
         downloadBlob(blob, filename);
-        showToast(`Project saved as ${filename} · ${(blob.size / 1024 / 1024).toFixed(2)} MB · photos optimized to ${SAVE_IMAGE_MAX_EDGE}px${state.settings.stripLocationOnSave ? ' · location data removed' : ''}.`);
+        showToast(`Saved ${filename} · ${(blob.size / 1024 / 1024).toFixed(2)} MB · photos resized to ${SAVE_IMAGE_MAX_EDGE}px${state.settings.stripLocationOnSave ? ' · location data removed' : ''}.`);
         if (changeRevision === revisionAtStart) markClean();
       } catch (error) {
         failure = error;
@@ -7917,15 +8223,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         parsed = JSON.parse(await readFileAsText(file));
       } catch (error) {
         await messageDialog({
-          title: 'Could not read project',
+          title: 'Could not open project',
           kicker: 'Import',
-          html: '<p>That file is not valid Zine Studio JSON. Check that you selected a project saved with the <strong>Save</strong> button.</p>'
+          html: '<p>That file is not a saved Zine Studio project (.json). Choose a file created with <strong>Save project</strong>.</p>'
         });
         return;
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
         await messageDialog({
-          title: 'Could not read project',
+          title: 'Could not open project',
           kicker: 'Import',
           html: '<p>The selected file does not contain a Zine Studio project.</p>'
         });
@@ -7937,15 +8243,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         await messageDialog({
           title: 'Newer project format',
           kicker: 'Import',
-          html: `<p>This project was saved by a newer version of Zine Studio. Update Zine Studio before opening it. Importing it now may damage the project.</p>`
+          html: `<p>This project was saved by a newer version of Zine Studio. Update Zine Studio before opening it so nothing is lost.</p>`
         });
         return;
       }
       if (!incoming.cover && !incoming.pages && !incoming.photos) {
         await messageDialog({
-          title: 'Could not read project',
+          title: 'Could not open project',
           kicker: 'Import',
-          html: '<p>The file is JSON, but it does not look like a Zine Studio project.</p>'
+          html: '<p>This file is valid JSON, but it is not a Zine Studio project. Choose a file created with <strong>Save project</strong>.</p>'
         });
         return;
       }
@@ -8076,12 +8382,14 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         : new JsPdfCtor({ orientation: 'portrait', unit: 'in', format: [PRINT.pageW, PRINT.pageH], compress: true });
       let pageCount = 0;
 
+      const totalPages = currentPageCount();
+      const sheets = sheetDefsFor(totalPages);
       if (isSheets) {
-        for (let index = 0; index < SHEET_DEFS.length; index++) {
-          const sheet = SHEET_DEFS[index];
+        for (let index = 0; index < sheets.length; index++) {
+          const sheet = sheets[index];
           report({
-            percent: (index / SHEET_DEFS.length) * 88,
-            status: `Rendering sheet side ${index + 1} of ${SHEET_DEFS.length} — ${sheet.label}`,
+            percent: (index / sheets.length) * 88,
+            status: `Rendering sheet side ${index + 1} of ${sheets.length} — ${sheet.label}`,
             detail: `Pages ${pad2(sheet.pages[0])} | ${pad2(sheet.pages[1])} · 3300 × 2550 px`
           });
           await nextFrame();
@@ -8095,19 +8403,19 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           doc.addImage(stage.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, PRINT.sheetW, PRINT.sheetH);
           pageCount += 1;
           report({
-            percent: ((index + 1) / SHEET_DEFS.length) * 88,
+            percent: ((index + 1) / sheets.length) * 88,
             status: 'Sheet rendered.',
-            detail: `${pageCount} of ${SHEET_DEFS.length} landscape sides`
+            detail: `${pageCount} of ${sheets.length} landscape sides`
           });
           await nextFrame();
         }
       } else {
-        for (let page = 1; page <= PAGE_COUNT; page++) {
+        for (let page = 1; page <= totalPages; page++) {
           report({
-            percent: ((page - 1) / PAGE_COUNT) * 88,
-            status: `Rendering page ${page} of ${PAGE_COUNT}`,
+            percent: ((page - 1) / totalPages) * 88,
+            status: `Rendering page ${page} of ${totalPages}`,
             detail: page === 1 ? 'Front cover · 1650 × 2550 px' : (
-              page === 8 ? 'Back cover · 1650 × 2550 px' : (
+              page === totalPages ? 'Back cover · 1650 × 2550 px' : (
                 state.spreads[spreadKeyForPage(page)] && state.spreads[spreadKeyForPage(page)].merged
                   ? `Merged spread half · page ${pad2(page)}`
                   : `Page ${pad2(page)} · 1650 × 2550 px`
@@ -8125,9 +8433,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           doc.addImage(pageCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, PRINT.pageW, PRINT.pageH);
           pageCount += 1;
           report({
-            percent: (page / PAGE_COUNT) * 88,
+            percent: (page / totalPages) * 88,
             status: 'Page rendered.',
-            detail: `${pageCount} of ${PAGE_COUNT} portrait pages`
+            detail: `${pageCount} of ${totalPages} portrait pages`
           });
           await nextFrame();
         }
@@ -8137,7 +8445,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       await nextFrame();
       doc.setProperties({
         title: `${state.cover.title || 'Zine'} — Zine Studio`,
-        subject: '8-page half-letter photobook zine',
+        subject: `${totalPages}-page half-letter photobook zine`,
         author: String(state.cover.social || '').replace(/^@/, ''),
         creator: 'Zine Studio · 300 DPI'
       });
@@ -8160,7 +8468,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           kicker: 'Export complete',
           html: `
             <p>Your 300 DPI PDF <strong>${escapeHtml(result.filename)}</strong> is ready and the download should start automatically.</p>
-            <p>${result.format === 'sheets' ? '2 sheets, 4 landscape sides' : '8 portrait pages'} rendered. ${result.format === 'sheets' ? 'Print double-sided and flip on the short edge.' : 'Merged spreads were split across two facing pages.'}</p>`,
+            <p>${result.format === 'sheets' ? `${result.pageCount / 2} sheets, ${result.pageCount} landscape sides` : `${result.pageCount} portrait pages`} rendered. ${result.format === 'sheets' ? 'Print double-sided and flip on the short edge.' : 'Merged spreads were split across two facing pages.'}</p>`,
           buttonText: 'Done'
         });
       } catch (error) {
@@ -8175,7 +8483,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
 
     function printRoomRoleForPage(page) {
       if (page === 1) return 'Front cover';
-      if (page === 8) return 'Back cover';
+      if (page === currentPageCount()) return 'Back cover';
       return '';
     }
 
@@ -8198,7 +8506,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       else if (warningCount > 1) title = `${warningCount} warnings to review`;
       if (!allClear) {
         if (report.missing.length && lowResCount) {
-          lead = `${missingPageCount} page${missingPageCount === 1 ? '' : 's'} need photos, and ${lowResPhrase}.`;
+          lead = `${missingPageCount} page${missingPageCount === 1 ? ' needs a photo' : 's need photos'}, and ${lowResPhrase}.`;
         } else if (report.missing.length) {
           lead = `${missingPageCount} of ${report.pages} pages still need a photo.`;
         } else {
@@ -8268,11 +8576,11 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
                 <div>
                   <p class="proof-room-kicker">Print room</p>
                   <h1>Reader order</h1>
-                  <p class="proof-room-sub">Eight pages, before they become two printed sheets.</p>
+                  <p class="proof-room-sub">${report.pages === 8 ? 'Eight' : report.pages === 12 ? 'Twelve' : report.pages === 16 ? 'Sixteen' : report.pages} pages, before they become ${report.sheets === 2 ? 'two' : report.sheets === 3 ? 'three' : report.sheets === 4 ? 'four' : report.sheets} printed sheets.</p>
                 </div>
                 <div class="proof-room-view-toggle" role="group" aria-label="Proof view">
-                  <button type="button" class="active" data-print-room-view="pages" aria-pressed="true">Pages</button>
-                  <button type="button" data-print-room-view="sheets" aria-pressed="false">Print sheets</button>
+                  <button type="button" class="${initialFormat === 'pages' ? 'active' : ''}" data-print-room-view="pages" aria-pressed="${initialFormat === 'pages'}">Pages</button>
+                  <button type="button" class="${initialFormat === 'sheets' ? 'active' : ''}" data-print-room-view="sheets" aria-pressed="${initialFormat === 'sheets'}">Print sheets</button>
                 </div>
               </div>
               <div class="proof-room-grid" data-print-room-grid></div>
@@ -8295,15 +8603,15 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
               <div class="proof-room-output-pane">
                 <div class="proof-room-output-label">Output</div>
                 <div class="proof-room-seg" role="group" aria-label="Output format">
-                  <button type="button" data-print-room-format="pages" aria-pressed="${initialFormat === 'pages'}">Pages</button>
-                  <button type="button" data-print-room-format="sheets" aria-pressed="${initialFormat === 'sheets'}">Print sheets</button>
+                  <button type="button" class="${initialFormat === 'pages' ? 'active' : ''}" data-print-room-format="pages" aria-pressed="${initialFormat === 'pages'}">Pages</button>
+                  <button type="button" class="${initialFormat === 'sheets' ? 'active' : ''}" data-print-room-format="sheets" aria-pressed="${initialFormat === 'sheets'}">Print sheets</button>
                 </div>
                 <label class="proof-room-check"><input type="checkbox" data-print-room-trim ${prefs.includeTrimMarks ? 'checked' : ''}>Include trim marks</label>
                 <label class="proof-room-check" data-print-room-fold-row><input type="checkbox" data-print-room-fold ${prefs.foldLine ? 'checked' : ''}>Center fold line</label>
-                <div class="proof-room-order">Sheet order<br>08│01 · 02│07 · 06│03 · 04│05</div>
+                <div class="proof-room-order">Sheet order<br>${sheetOrderText(report.pages)}</div>
                 <div class="proof-room-actions">
                   <button type="button" class="btn primary proof-room-export" data-print-room-export>Export PDF</button>
-                  <div class="proof-room-meta" data-print-room-meta>300 DPI · 2 US Letter sheets · flip on short edge</div>
+                  <div class="proof-room-meta" data-print-room-meta>300 DPI · ${report.sheets} US Letter sheets · flip on short edge</div>
                 </div>
               </div>
             </aside>
@@ -8326,24 +8634,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           const exportButton = overlay.querySelector('[data-print-room-export]');
           const meta = overlay.querySelector('[data-print-room-meta]');
           const backButton = overlay.querySelector('[data-print-room-back]');
-          let proofView = 'pages';
+          let proofView = initialFormat;
 
           const selectedFormat = () => {
-            const active = formatButtons.find(button => button.classList.contains('active'));
-            return active && active.dataset.printRoomFormat === 'sheets' ? 'sheets' : 'pages';
+            return proofView === 'sheets' ? 'sheets' : 'pages';
           };
 
           const renderProofView = mode => {
-            proofView = mode === 'sheets' ? 'sheets' : 'pages';
-            viewButtons.forEach(button => {
-              const active = button.dataset.printRoomView === proofView;
-              button.classList.toggle('active', active);
-              button.setAttribute('aria-pressed', active ? 'true' : 'false');
-            });
+            const target = mode === 'sheets' ? 'sheets' : 'pages';
             grid.innerHTML = '';
-            grid.classList.toggle('is-sheets', proofView === 'sheets');
-            if (proofView === 'pages') {
-              for (let page = 1; page <= PAGE_COUNT; page++) {
+            grid.classList.toggle('is-sheets', target === 'sheets');
+            if (target === 'pages') {
+              for (let page = 1; page <= report.pages; page++) {
                 const unitKey = unitKeyForPage(page);
                 const card = document.createElement('div');
                 card.className = `proof-room-page${warningUnits.has(unitKey) ? ' is-warning' : ''}`;
@@ -8359,9 +8661,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
               }
               return;
             }
-            const fold = !!(foldInput && foldInput.checked) && selectedFormat() === 'sheets';
+            const fold = !!(foldInput && foldInput.checked) && target === 'sheets';
             const trim = !!(trimInput && trimInput.checked);
-            SHEET_DEFS.forEach(sheet => {
+            sheetDefsFor(report.pages).forEach(sheet => {
               const sheetWarning = sheet.pages.some(page => warningUnits.has(unitKeyForPage(page)));
               const card = document.createElement('div');
               card.className = `proof-room-page proof-room-sheet${sheetWarning ? ' is-warning' : ''}`;
@@ -8382,25 +8684,29 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
             });
           };
 
-          const syncOutput = () => {
-            const format = selectedFormat();
-            formatButtons.forEach(button => {
-              const active = button.dataset.printRoomFormat === format;
+          const setMode = mode => {
+            proofView = mode === 'sheets' ? 'sheets' : 'pages';
+            const sheets = proofView === 'sheets';
+            viewButtons.forEach(button => {
+              const active = button.dataset.printRoomView === proofView;
               button.classList.toggle('active', active);
               button.setAttribute('aria-pressed', active ? 'true' : 'false');
             });
-            const sheets = format === 'sheets';
+            formatButtons.forEach(button => {
+              const active = button.dataset.printRoomFormat === proofView;
+              button.classList.toggle('active', active);
+              button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
             if (foldInput) foldInput.disabled = !sheets;
             if (foldRow) foldRow.classList.toggle('is-disabled', !sheets);
-            if (proofView === 'sheets') renderProofView('sheets');
+            renderProofView(proofView);
           };
 
           formatButtons.forEach(button => button.addEventListener('click', () => {
-            formatButtons.forEach(other => other.classList.toggle('active', other === button));
-            syncOutput();
+            setMode(button.dataset.printRoomFormat);
           }));
           viewButtons.forEach(button => button.addEventListener('click', () => {
-            renderProofView(button.dataset.printRoomView);
+            setMode(button.dataset.printRoomView);
           }));
           if (trimInput) trimInput.addEventListener('change', () => {
             if (proofView === 'sheets') renderProofView('sheets');
@@ -8437,9 +8743,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
               startPdfExport(options);
             });
           }
-          formatButtons.forEach(button => button.classList.toggle('active', button.dataset.printRoomFormat === initialFormat));
-          syncOutput();
-          renderProofView('pages');
+          setMode(initialFormat);
         }
       });
     }
@@ -8500,7 +8804,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
           title: 'Clear all photos?',
           kicker: 'Photo tray',
           message: 'All photos will be removed from the tray and pages. Fonts, backgrounds, captions, and booklet settings stay.',
-          confirmText: 'Clear Photos',
+          confirmText: 'Clear photos',
           cancelText: 'Cancel',
           danger: true
         });
@@ -8520,7 +8824,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
       dom.btnExport.addEventListener('click', openPrintRoom);
 
       dom.trayAdd.addEventListener('click', () => {
-        if (isAddingPhotos || state.photos.length >= MAX_PHOTOS) return;
+        if (isAddingPhotos || state.photos.length >= maxPhotosFor()) return;
         dom.photoInput.value = '';
         dom.photoInput.click();
       });
@@ -8617,6 +8921,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         event.preventDefault();
         showToast('Drop photos onto the photo tray to add them.');
       });
+      document.addEventListener('paste', handleClipboardPaste);
     }
 
     function registerOfflineWorker() {
@@ -8652,7 +8957,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         get state() { return state; },
         get isDirty() { return isDirty; },
         MAX_PHOTOS,
+        MAX_PHOTOS_LIMIT,
+        ALLOWED_PAGE_COUNTS,
         SCHEMA_VERSION,
+        currentPageCount,
+        maxPhotosFor,
+        sheetDefsFor,
+        setBookletPageCount,
         getCoverRect,
         sanitizeState,
         unitFor,
@@ -8667,6 +8978,8 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var r,n,i,a,
         effectivePpiForUnit,
         addDemoFrames,
         handlePhotoFiles,
+        normalizePastedImageFile,
+        readPhotosFromClipboard,
         refresh: refreshGraphicsSoft
       };
     }
