@@ -1,0 +1,27 @@
+{
+  "name": "Zine Studio",
+  "short_name": "Zine Studio",
+  "description": "Design and print an 8-page, 300 DPI half-letter photobook zine.",
+  "lang": "en",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b0c0e",
+  "theme_color": "#ff6b3d",
+  "categories": ["photo", "productivity"],
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
