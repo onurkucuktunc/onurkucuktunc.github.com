@@ -1,5 +1,5 @@
 /* Zine Studio offline shell. The editor itself is self-contained in the HTML. */
-const CACHE_NAME = 'zine-studio-shell-v1';
+const CACHE_NAME = 'zine-studio-shell-d9782512';
 const APP_SHELL = [
   './',
   './manifest.webmanifest',
@@ -36,13 +36,16 @@ self.addEventListener('fetch', event => {
     event.respondWith(
       fetch(request)
         .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(request, copy));
+          }
           return response;
         })
         .catch(async () => (
           await caches.match(request) ||
-          await caches.match(new URL('./', self.registration.scope).href)
+          await caches.match(new URL('./', self.registration.scope).href) ||
+          await caches.match(new URL('./index.html', self.registration.scope).href)
         ))
     );
     return;
