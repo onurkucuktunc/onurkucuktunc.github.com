@@ -1,5 +1,5 @@
 /* Zine Studio offline shell. The editor itself is self-contained in the HTML. */
-const CACHE_NAME = 'zine-studio-shell-68e64699';
+const CACHE_NAME = 'zine-studio-shell-f1e41803';
 const APP_SHELL = [
   './',
   './manifest.webmanifest',
