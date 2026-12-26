@@ -39,6 +39,9 @@ I received my B.S. and M.S. degrees from [Computer Engineering](http://cs.bilken
 
 **Research interests.** similarity and diversity search; citation analysis; recommendation; sentiment analysis; opinion retrieval; video copy detection
 
+#### Zine Studio
+Check out [Zine Studio](https://onurkucuktunc.github.io/zine-studio/), a free browser-based photo zine and booklet maker for designing and printing 8-, 12-, or 16-page half-letter and A5 zines at 300 DPI. It runs locally in your browser with automatic print imposition, film filters, captions, and optional EXIF metadata.
+
 #### Guide
 If you are a Turkish student and a newcomer in Columbus, check out my guide, [Yeni Gelecekler ve/veya İlk Günkü Heyecanını Koruyanlar için The Ohio State University ve Amerika Kılavuzu](guide.html).
 
