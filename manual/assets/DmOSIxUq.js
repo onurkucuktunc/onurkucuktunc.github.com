@@ -1,0 +1,1 @@
+import{n as r}from"./DVrrS-l0.js";var e=document.querySelectorAll('[data-figure="gain-slider"]'),t=new IntersectionObserver(e=>{for(let o of e)o.isIntersecting&&(t.unobserve(o.target),r(()=>import("./DJWTbkhH.js").then(r=>()=>r.mount(o.target)),[]))},{rootMargin:"400px 0px"});e.forEach(r=>t.observe(r));
