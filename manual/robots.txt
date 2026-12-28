@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://onurkucuktunc.github.io/manual/sitemap.xml
+Sitemap: https://photographymanual.com/sitemap.xml
