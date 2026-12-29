@@ -10,7 +10,7 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.matchAll({ type: 'window' }))
       .then((clients) => Promise.all(clients.map((c) => {
         if (c.url.startsWith('https://onurkucuktunc.github.io/zine-studio')) {
-          const next = 'https://www.photographymanual.com/zine-studio' + c.url.slice('https://onurkucuktunc.github.io/zine-studio'.length);
+          const next = 'https://photographymanual.com/zine-studio' + c.url.slice('https://onurkucuktunc.github.io/zine-studio'.length);
           return c.navigate(next).catch(() => {});
         }
         return Promise.resolve();
